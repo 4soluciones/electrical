@@ -6,6 +6,9 @@ from .format_to_dates import utc_to_local
 from .models import *
 from .views_SUNAT import get_new_correlative
 from datetime import datetime, date
+
+from django.utils import timezone
+
 from ..comercial.models import Guide
 from ..hrm.views import get_subsidiary_by_user
 
@@ -612,6 +615,25 @@ def _guide_text(value):
     return text.replace('\\', ' ').replace('"', "'").replace('\n', ' ').replace('\r', ' ').strip()
 
 
+def _lima_datetime(value):
+    """La guia se guarda en UTC. SUNAT compara la hora como hora de Lima.
+
+    Si se envia la hora UTC, el comprobante queda 5 horas en el futuro y SUNAT
+    responde 2108: fecha/hora mayor a la recepcion.
+    """
+    if value is None:
+        return timezone.localtime()
+    if timezone.is_naive(value):
+        value = timezone.make_aware(value, timezone.get_current_timezone())
+    return timezone.localtime(value)
+
+
+def facturador_guide_pdf(operation_id):
+    if not operation_id:
+        return ''
+    return 'https://ng.tuf4ctur4.net.pe/operations/print_guide/{}/'.format(operation_id)
+
+
 DEVOLUCION_RUC_MESSAGE = (
     'Para el motivo DEVOLUCIÓN el destinatario tiene que ser una empresa con RUC.'
 )
@@ -641,11 +663,11 @@ def _valid_company_ruc(ruc):
 def _send_return_guide_fact(guide_obj, return_guide):
     """Envia una guia de remision por devolucion con el mismo registro SUNAT de las guias de venta."""
     supplier = return_guide.supplier
-    date = guide_obj.guide_date
-    date_transfer = guide_obj.guide_transfer
-    formatdate = date.strftime("%Y-%m-%d")
-    formatdate_hour = date.strftime("%H:%M")
-    formatdate_transfer = date_transfer.strftime("%Y-%m-%d")
+    emitted = _lima_datetime(guide_obj.guide_date)
+    transferred = _lima_datetime(guide_obj.guide_transfer)
+    formatdate = emitted.strftime("%Y-%m-%d")
+    formatdate_hour = emitted.strftime("%H:%M:%S")
+    formatdate_transfer = transferred.strftime("%Y-%m-%d")
 
     client_names = _guide_text((supplier.business_name or supplier.name or '').upper())
     client_document = _guide_text(supplier.ruc)
@@ -786,10 +808,12 @@ def _send_return_guide_fact(guide_obj, return_guide):
             "message": data.get("message") or "SUNAT rechazo la guia.",
             "error": data.get("error"),
         }
+    operation_id = data.get("operationId")
     return {
         "success": True,
         "message": data.get("message"),
-        "operationId": data.get("operationId"),
+        "operationId": operation_id,
+        "enlace_pdf": facturador_guide_pdf(operation_id),
         "serie": "G" + str(guide_obj.guide_serial or ""),
         "numero": guide_obj.guide_number,
     }

@@ -1790,13 +1790,34 @@ def guide_ticket(request, pk=None):
     w = 3.14961 * inch - 0.15 * inch - 0.15 * inch
 
     guide_obj = Guide.objects.get(id=pk)
-    order_obj = Order.objects.get(guide=guide_obj)
+    order_obj = Order.objects.filter(guide=guide_obj).first()
+    return_guide = None
+    if order_obj is None:
+        from apps.buys.models import ReturnGuide
+        return_guide = ReturnGuide.objects.filter(guide=guide_obj).select_related(
+            'supplier', 'purchase').prefetch_related('items__product', 'items__unit').first()
+        if return_guide is None:
+            return HttpResponse('La guia no tiene una orden asociada.', status=404)
+        for field_name in (
+            'guide_carrier_names', 'guide_carrier_document', 'guide_register_mtc',
+            'guide_truck', 'guide_driver_dni', 'guide_driver_license', 'guide_driver_full_name',
+            'guide_origin_address', 'guide_destiny_address', 'observation',
+        ):
+            if getattr(guide_obj, field_name) is None:
+                setattr(guide_obj, field_name, '')
     subsidiary_obj = guide_obj.subsidiary
-    person_obj = order_obj.client
-    # title_business = str(subsidiary_obj.name) + '\n' + str(subsidiary_obj.business_name) + '\n' + str(
-    #     subsidiary_obj.address) + '\n RUC ' + str(
-    #     subsidiary_obj.ruc)
-    tbh_business_name_address = 'DISTRIBUIDORA Y FERRETERA D´MARIN EMPRESA INDIVIDUAL DE RESPONSABILIDAD LIMITADA-D & F D´MARIN EIRL\nCAL.PIZARRO NRO. 525 (FRENTE EDIFICIO NICOLAS DE PIEROLA) AREQUIPA - AREQUIPA - AREQUIPA\n RUC: 20606782650'
+    person_obj = order_obj.client if order_obj is not None else None
+    if return_guide is not None:
+        supplier = return_guide.supplier
+        recipient_document = supplier.ruc or ''
+        recipient_name = (supplier.business_name or supplier.name or '').upper()
+        company_name = subsidiary_obj.business_name or subsidiary_obj.name or ''
+        tbh_business_name_address = '{}\n{}\n RUC: {}'.format(
+            company_name, subsidiary_obj.address or '', subsidiary_obj.ruc or '')
+    else:
+        recipient_document = person_obj.clienttype_set.last().document_number
+        recipient_name = person_obj.names.upper()
+        tbh_business_name_address = 'DISTRIBUIDORA Y FERRETERA D´MARIN EMPRESA INDIVIDUAL DE RESPONSABILIDAD LIMITADA-D & F D´MARIN EIRL\nCAL.PIZARRO NRO. 525 (FRENTE EDIFICIO NICOLAS DE PIEROLA) AREQUIPA - AREQUIPA - AREQUIPA\n RUC: 20606782650'
     tbh_name_document = 'GUIA DE REMISIÓN REMITENTE ELECTRÓNICA'
 
     date = utc_to_local(guide_obj.guide_date)
@@ -1810,8 +1831,8 @@ def guide_ticket(request, pk=None):
     # ------------------------------------------------------------------
     pdf_person = Table(
         [('DESTINATARIO', '')] +
-        [('RUC: ' + person_obj.clienttype_set.last().document_number, '')] +
-        [('RAZÓN SOCIAL: ', Paragraph(person_obj.names.upper(), styles["Left-text"]))],
+        [('RUC: ' + str(recipient_document), '')] +
+        [('RAZÓN SOCIAL: ', Paragraph(recipient_name, styles["Left-text"]))],
         colWidths=[w * 25 / 100, w * 75 / 100])
     style_person = [
         ('FONTNAME', (0, 0), (-1, -1), 'Square'),  # all columns
@@ -1859,6 +1880,24 @@ def guide_ticket(request, pk=None):
         # ('GRID', (0, 0), (-1, -1), 0.5, HexColor('#0362BB')),  # all columns
     ]
     pdf_transfer.setStyle(TableStyle(style_transfer))
+    pdf_related = None
+    if return_guide is not None and str(guide_obj.guide_motive) == '06':
+        type_name = dict(ReturnGuide.DOCUMENT_TYPE_CHOICES).get(
+            return_guide.related_document_type, 'FACTURA')
+        related_code = '-'.join(part for part in (
+            return_guide.related_document_serial,
+            return_guide.related_document_number,
+        ) if part) or '-'
+        related_rows = [
+            ('DOCUMENTO RELACIONADO', ''),
+            ('TIPO:', type_name.upper()),
+            ('FACTURA:', related_code),
+        ]
+        purchase = return_guide.purchase if return_guide.purchase_id else None
+        if purchase is not None and purchase.purchase_date:
+            related_rows.append(('FECHA FACTURA:', purchase.purchase_date.strftime('%d/%m/%Y')))
+        pdf_related = Table(related_rows, colWidths=[w * 42 / 100, w * 58 / 100])
+        pdf_related.setStyle(TableStyle(style_transfer))
     # ----------------------------------------------------------------
     # ----------------------------------------------------------------
     pdf_address = Table(
@@ -1963,11 +2002,18 @@ def guide_ticket(request, pk=None):
     pdf_header.setStyle(TableStyle(style_header))
     # -------------------------------------------------------------------
     row = []
-    for index, d in enumerate(order_obj.orderdetail_set.all(), start=1):
-        product = Paragraph(str(d.product.name + ' (' + str(d.unit) + ')').upper(), styles["Left-text"])
-        # code = str(d.product.code) if d.product.code is not None else '-'
-        unit = str(d.unit.description)
-        quantity = round(decimal.Decimal(d.quantity_sold), 2)
+    if return_guide is not None:
+        detail_rows = return_guide.items.all()
+    else:
+        detail_rows = order_obj.orderdetail_set.all()
+    for index, d in enumerate(detail_rows, start=1):
+        unit_name = str(d.unit) if d.unit_id else ''
+        product_name = '{} ({})'.format(d.product.name, unit_name) if unit_name else d.product.name
+        if return_guide is not None and d.serial_number:
+            product_name = '{} SERIE {}'.format(product_name, d.serial_number)
+        product = Paragraph(str(product_name).upper(), styles["Left-text"])
+        quantity = d.quantity if return_guide is not None else d.quantity_sold
+        quantity = round(decimal.Decimal(quantity or 0), 2)
         row.append((index, product, str(quantity)))
     if len(row) <= 0:
         row.append(('', '', ''))
@@ -1987,7 +2033,10 @@ def guide_ticket(request, pk=None):
     ]
     pdf_detail.setStyle(TableStyle(style_detail))
     # ----------------------------------------------------------------------------------------------
-    pdf_observation = 'OBSERVACIÓN: ' + str(guide_obj.guide_description)
+    if return_guide is not None:
+        pdf_observation = 'OBSERVACIÓN: ' + str(guide_obj.observation or '')
+    else:
+        pdf_observation = 'OBSERVACIÓN: ' + str(guide_obj.guide_description)
     # -----------------------------------------------------------------------------------------------
     # ----------------------------------------------------------------------------------------------
     code_qr = 'https://www.tuf4ct.com/cpe'
@@ -2028,11 +2077,12 @@ def guide_ticket(request, pk=None):
     ]
     qr_table.setStyle(TableStyle(style_qr))
 
-    counter = order_obj.orderdetail_set.all().count()
+    counter = return_guide.items.count() if return_guide is not None else order_obj.orderdetail_set.all().count()
+    related_extra = 0.62 * inch if pdf_related is not None else 0
     buff = io.BytesIO()
 
     doc = SimpleDocTemplate(buff,
-                            pagesize=(3.14961 * inch, 7.6 * inch + (inch * 0.14 * counter)),
+                            pagesize=(3.14961 * inch, 7.6 * inch + related_extra + (inch * 0.14 * counter)),
                             rightMargin=mr,
                             leftMargin=ml,
                             topMargin=ms,
@@ -2049,6 +2099,9 @@ def guide_ticket(request, pk=None):
     pdf.append(Paragraph(line, styles["Center2"]))
     pdf.append(pdf_transfer)
     pdf.append(Paragraph(line, styles["Center2"]))
+    if pdf_related is not None:
+        pdf.append(pdf_related)
+        pdf.append(Paragraph(line, styles["Center2"]))
     pdf.append(pdf_address)
     pdf.append(Paragraph(line, styles["Center2"]))
     pdf.append(pdf_transportation)

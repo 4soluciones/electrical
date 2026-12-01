@@ -7,6 +7,7 @@ from apps.buys.views_return_guide import (
     return_guide_form,
     search_products_return_guide,
     save_return_guide,
+    print_return_guide,
 )
 
 urlpatterns = [
@@ -65,6 +66,7 @@ urlpatterns = [
     path('return_guide/search_products/', login_required(search_products_return_guide),
          name='search_products_return_guide'),
     path('return_guide/save/', login_required(save_return_guide), name='save_return_guide'),
+    path('return_guide/pdf/<int:pk>/', login_required(print_return_guide), name='print_return_guide'),
     path('report_buy_return/', get_report_buy_return, name='report_buy_return'),
     path('save_purchase_return/', save_purchase_return, name='save_purchase_return'),
     path('search_products_for_return/', search_products_for_return, name='search_products_for_return'),

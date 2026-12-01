@@ -6,8 +6,9 @@ from http import HTTPStatus
 from django.db import connection, transaction
 from django.db.models import Max, Q
 from django.db.models.functions import Coalesce
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.comercial.models import Guide, GuideDetail
@@ -17,6 +18,7 @@ from apps.sales.api_FACT import return_guide_recipient_error, send_guide_fact
 from apps.sales.models import Product, ProductDetail, ProductSerial, Supplier, Unit
 
 from .models import Purchase, ReturnGuide, ReturnGuideItem
+from .return_guide_pdf import origin_point
 
 _SCHEMA_READY = False
 
@@ -37,6 +39,31 @@ def ensure_return_guide_schema():
         if ReturnGuideItem._meta.db_table not in existing:
             schema_editor.create_model(ReturnGuideItem)
     _SCHEMA_READY = True
+
+
+def _return_invoice_error(related_type, related_serial, related_number, purchase):
+    """Motivo devolucion: SUNAT pide una factura relacionada, con serie y numero."""
+    if related_type != '01':
+        return 'En una guia por devolucion el documento relacionado tiene que ser una factura.'
+    serial = (related_serial or '').strip().upper()
+    number = (related_number or '').strip()
+    if not serial or not number:
+        return 'Ingrese la serie y el numero de la factura relacionada.'
+    if len(serial) != 4 or serial[0] not in ('F', 'E') or not serial[1:].isalnum():
+        return 'La serie de la factura no es valida. Use el formato F001.'
+    if not number.isdigit() or int(number) <= 0:
+        return 'El numero de la factura no es valido.'
+    if purchase is None:
+        return None
+    if purchase.status == 'N':
+        return 'La factura de la compra esta anulada.'
+    if purchase.type_bill != 'F':
+        return 'La compra de origen no es una factura.'
+    bill_serial, bill_number = _split_bill(purchase.bill_number)
+    if bill_serial and bill_number:
+        if bill_serial != serial or bill_number.lstrip('0') != number.lstrip('0'):
+            return 'La factura indicada no coincide con la compra {}.'.format(purchase.bill_number)
+    return None
 
 
 def _next_guide_number(subsidiary):
@@ -193,12 +220,9 @@ def return_guide_form(request):
     company_name = ''
     company_ruc = ''
     if subsidiary is not None:
-        origin_address = subsidiary.address or ''
+        origin_ubigeo, origin_district, origin_address = origin_point(subsidiary)
         company_name = subsidiary.business_name or subsidiary.name or ''
         company_ruc = subsidiary.ruc or ''
-        if subsidiary.district_id:
-            origin_ubigeo = subsidiary.district_id
-            origin_district = subsidiary.district.description or ''
 
     preset = {}
     purchase_id = request.GET.get('purchase', '')
@@ -226,7 +250,7 @@ def return_guide_form(request):
         'preset': preset,
         'preset_error': preset_error,
         'modalities': Guide._meta.get_field('guide_modality_transport').choices,
-        'document_types': ReturnGuide.DOCUMENT_TYPE_CHOICES,
+        'document_types': (('01', 'Factura'),),
     })
 
 
@@ -313,12 +337,13 @@ def save_return_guide(request):
     subsidiary = get_subsidiary_by_user(request.user)
     if subsidiary is None:
         return JsonResponse({'success': False, 'message': 'Su usuario no tiene una sede asignada.'})
-    if not subsidiary.district_id:
+    origin_ubigeo, _origin_name, origin_address = origin_point(subsidiary)
+    if not origin_ubigeo or not District.objects.filter(id=origin_ubigeo).exists():
         return JsonResponse({
             'success': False,
             'message': 'La sede no tiene ubigeo de origen. Configure el distrito de la empresa.',
         })
-    if not (subsidiary.address or '').strip():
+    if not origin_address:
         return JsonResponse({
             'success': False,
             'message': 'La sede no tiene direccion de origen configurada.',
@@ -437,10 +462,11 @@ def save_return_guide(request):
         })
 
     related_type = str(payload.get('related_type') or '01').strip()
-    if related_type not in dict(ReturnGuide.DOCUMENT_TYPE_CHOICES):
-        related_type = '01'
     related_serial = str(payload.get('related_serial') or '').strip().upper()[:10]
     related_number = str(payload.get('related_number') or '').strip()[:20]
+    invoice_error = _return_invoice_error(related_type, related_serial, related_number, purchase)
+    if invoice_error:
+        return JsonResponse({'success': False, 'message': invoice_error})
 
     description = observation or 'GUIA DE REMISION POR DEVOLUCION'
     serial = 'T{}'.format(subsidiary.serial or '')
@@ -463,13 +489,13 @@ def save_return_guide(request):
                 guide_driver_full_name='{} {}'.format(driver_names, driver_lastname).strip()[:100],
                 guide_driver_dni=driver_dni[:15],
                 guide_driver_license=driver_license[:15],
-                guide_origin=subsidiary.district_id,
+                guide_origin=origin_ubigeo,
                 guide_destiny=destiny,
                 guide_carrier_document=carrier_document[:11],
                 guide_modality_transport=modality,
                 guide_carrier_names=carrier_names[:200],
                 guide_register_mtc=register_mtc[:200],
-                guide_origin_address=(subsidiary.address or '')[:200],
+                guide_origin_address=origin_address[:200],
                 guide_destiny_address=destiny_address[:200],
                 guide_weight=weight,
                 guide_package=lumps,
@@ -515,22 +541,47 @@ def save_return_guide(request):
         response = {'success': False, 'message': 'No se pudo conectar con SUNAT: {}'.format(exc)}
 
     if response.get('success'):
+        facturador_pdf = str(response.get('enlace_pdf') or '')[:500]
         ReturnGuide.objects.filter(guide=guide).update(
             status='E',
             sunat_message=str(response.get('message') or 'Enviado a SUNAT')[:500],
         )
         guide.guide_description = str(response.get('message') or guide.guide_description)[:500]
+        guide.guide_enlace_pdf = facturador_pdf
         guide.guide_status = '0'
-        guide.save(update_fields=['guide_description', 'guide_status', 'updated_at'])
+        guide.save(update_fields=['guide_description', 'guide_enlace_pdf', 'guide_status', 'updated_at'])
         return JsonResponse({
             'success': True,
             'message': response.get('message') or 'Guia enviada a SUNAT.',
             'serie': guide.guide_serial,
             'numero': guide.guide_number,
             'pk': guide.id,
+            'pdf': reverse('buys:print_return_guide', args=[guide.id]),
+            'facturador_pdf': facturador_pdf,
         })
 
     message = response.get('message') or response.get('error') or 'SUNAT rechazo la guia.'
     guide_id = guide.id
     Guide.objects.filter(id=guide_id).delete()
     return JsonResponse({'success': False, 'message': message})
+
+
+def print_return_guide(request, pk):
+    ensure_return_guide_schema()
+    subsidiary = get_subsidiary_by_user(request.user)
+    guides = ReturnGuide.objects.select_related(
+        'guide__subsidiary', 'supplier', 'purchase'
+    ).prefetch_related('items__product', 'items__unit').filter(guide_id=pk)
+    if subsidiary is not None:
+        guides = guides.filter(guide__subsidiary=subsidiary)
+    return_guide = guides.first()
+    if return_guide is None:
+        return HttpResponse('La guia de devolucion no existe.', status=404)
+    from apps.comercial.views_PDF import guide_ticket
+    response = guide_ticket(request, return_guide.guide_id)
+    number = '{}-{}'.format(
+        return_guide.guide.guide_serial or '',
+        str(return_guide.guide.guide_number or 0).zfill(8),
+    )
+    response['Content-Disposition'] = 'attachment; filename="Guia_devolucion_{}.pdf"'.format(number)
+    return response

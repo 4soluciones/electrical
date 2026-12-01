@@ -12,8 +12,8 @@
             padding: 1.35rem 1.5rem;
             box-shadow: 0 10px 28px rgba(3, 92, 160, 0.22);
         }
-        .rg-hero h1 { font-size: 1.45rem; font-weight: 700; margin: 0; letter-spacing: 0.01em; }
-        .rg-hero p { margin: 0.35rem 0 0; opacity: 0.9; font-size: 0.92rem; }
+        .rg-hero h1 { font-size: 1.45rem; font-weight: 700; margin: 0; letter-spacing: 0.01em; color: #ffffff !important; }
+        .rg-hero p { margin: 0.35rem 0 0; opacity: 1; font-size: 0.92rem; color: #ffffff !important; }
         .rg-card {
             border: 0;
             border-radius: 16px;
@@ -45,8 +45,8 @@
     <div class="container-fluid rg-page roboto-condensed-regular">
         <div class="rg-hero d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-3">
             <div>
-                <h1><i class="fas fa-file-export mr-2"></i>Guías de remisión por devolución</h1>
-                <p>Documentos emitidos al proveedor con motivo de traslado devolución.</p>
+                <h1><i class="fas fa-file-export mr-2 text-white"></i>Guías de remisión por devolución</h1>
+                <p class="text-white">Documentos emitidos al proveedor con motivo de traslado devolución.</p>
             </div>
             <a href="{% url 'buys:return_guide' %}" class="btn btn-light font-weight-bold">
                 <i class="fas fa-plus mr-1"></i> Nueva guía
@@ -65,6 +65,7 @@
                             <th>Compra</th>
                             <th>Destino</th>
                             <th>Estado</th>
+                            <th>Formatos</th>
                             <th>Respuesta</th>
                         </tr>
                         </thead>
@@ -95,6 +96,16 @@
                                         <span class="badge badge-danger rg-badge">Rechazada</span>
                                     {% else %}
                                         <span class="badge badge-secondary rg-badge">Pendiente</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-nowrap">
+                                    <a class="btn btn-sm btn-outline-primary mb-1" href="{% url 'buys:print_return_guide' item.guide_id %}">
+                                        PDF
+                                    </a>
+                                    {% if item.guide.guide_enlace_pdf %}
+                                        <a class="btn btn-sm btn-outline-secondary mb-1" href="{{ item.guide.guide_enlace_pdf }}" target="_blank" rel="noopener">
+                                            Facturador
+                                        </a>
                                     {% endif %}
                                 </td>
                                 <td><small>{{ item.sunat_message|default:"-"|truncatechars:80 }}</small></td>

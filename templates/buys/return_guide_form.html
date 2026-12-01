@@ -293,7 +293,7 @@
                 </div>
 
                 <div class="rg-block mb-1">
-                    <div class="rg-block-title">Documento y observación</div>
+                    <div class="rg-block-title">Factura relacionada</div>
                     <div class="form-row">
                         <div class="form-group col-md-2 col-6">
                             <label class="rg-label" for="related-type">Tipo</label>
@@ -820,6 +820,10 @@
                     toastr.warning('Agregue al menos un producto.');
                     return;
                 }
+                if ($('#related-type').val() !== '01' || !$('#related-serial').val().trim() || !$('#related-number').val().trim()) {
+                    toastr.warning('Ingrese la serie y el número de la factura relacionada.');
+                    return;
+                }
                 const payload = {
                     supplier_id: $('#supplier').val(),
                     purchase_id: preset.purchase_id || null,
@@ -856,7 +860,15 @@
                 }).done(function (response) {
                     if (response.success) {
                         toastr.success((response.serie || '') + '-' + (response.numero || '') + ' ' + (response.message || 'Guía enviada.'));
-                        window.location.href = "{% url 'buys:return_guide_list' %}";
+                        if (response.pdf) {
+                            const frame = document.createElement('iframe');
+                            frame.style.display = 'none';
+                            frame.src = response.pdf;
+                            document.body.appendChild(frame);
+                        }
+                        window.setTimeout(function () {
+                            window.location.href = "{% url 'buys:return_guide_list' %}";
+                        }, 700);
                         return;
                     }
                     toastr.error(response.message || 'No se pudo emitir la guía.');
