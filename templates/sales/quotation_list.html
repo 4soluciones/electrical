@@ -506,7 +506,7 @@
             let quantity_minim = parseFloat(tr.attr('quantity_minum'));
             let quantity = parseFloat(tr.find('td.quantity-sales-price input.quantity-select').val());
             let stock = parseFloat(tr.parent('tbody').parents('table.table-prices').parent('td').parent('tr').find('td.td-table-stock table.table-stock-headquarters tbody tr.my-subsidiary[store_="V"] td.item-stock').text());
-            let store_id = tr.parent('tbody').parents('table.table-prices').parent('td').parent('tr').find('td.td-table-stock table.table-stock-headquarters tbody tr.my-subsidiary').attr('store_id');
+            let store_id = tr.parent('tbody').parents('table.table-prices').parent('td').parent('tr').find('td.td-table-stock table.table-stock-headquarters tbody tr.my-subsidiary[store_="V"]').attr('store_id');
             if (isNaN(quantity)) {
                 toastr.warning('Ingrese la cantidad del producto');
                 tr.find('td.quantity-sales-price input.quantity-select').val('')

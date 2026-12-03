@@ -1393,7 +1393,7 @@
             let quantity = parseFloat(tr.find('td.quantity-sales-price input.quantity-select').val());
             let stock = parseInt(tr.parent('tbody').closest('td').parent('tr').find('td.td-table-stock table.table-stock-headquarters tbody tr.my-subsidiary[store_="V"] td.item-stock').text());
 
-            let store_id = tr.parent('tbody').parents('table.table-prices').parent('td').parent('tr').find('td.td-table-stock table.table-stock-headquarters tbody tr.my-subsidiary').attr('store_id');
+            let store_id = tr.parent('tbody').parents('table.table-prices').parent('td').parent('tr').find('td.td-table-stock table.table-stock-headquarters tbody tr.my-subsidiary[store_="V"]').attr('store_id');
 
             let $serialElement = tr.closest('table').parent('td').parent('tr').find('td.item-product span.serial');
             let serial = '';

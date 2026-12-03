@@ -1,84 +1,99 @@
 {% extends 'home.html' %}
 
 {% block title %}
-    Productos por almacen
+    Stock por sucursal
 {% endblock title %}
 
 {% block body %}
     <div class="container-fluid roboto-condensed-regular">
-
-        <a class="btn btn-outline-info mb-3 mt-3" href="" data-toggle="modal"
-           data-target="#modal-subsidiary-store">
-            <i class="fas fa-user-plus"></i> &nbsp;NUEVO ALMACEN
-        </a>
-
+        {% csrf_token %}
+        <div class="d-flex flex-wrap align-items-center mb-3 mt-3">
+            <a class="btn btn-outline-info mr-2 mb-2" href="" data-toggle="modal"
+               data-target="#modal-subsidiary-store">
+                <i class="fas fa-warehouse"></i> Nuevo almacén
+            </a>
+            {% if can_manage_subsidiaries %}
+                <a class="btn btn-outline-primary mb-2" href="{% url 'sales:subsidiary_panel' %}">
+                    <i class="fas fa-building"></i> Administrar sucursales
+                </a>
+            {% endif %}
+        </div>
 
         <div id="ss-grid-list">{% include "sales/product_by_subsidiary_grid_list.html" %}</div>
-
-
     </div>
 
     <div class="modal" id="modal-subsidiary-store" tabindex="-1" role="dialog">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">Cliente</h5>
+                    <h5 class="modal-title">Nuevo almacén</h5>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>
                 </div>
-
                 <form id="new-subsidiary-store-form" action="{% url 'sales:new_subsidiary_store' %}" method="POST">
-
                     {% csrf_token %}
                     <div class="modal-body">
                         <table class="table table-borderless">
-                            <tr><td>nombre:</td><td>{{ form.name }}</td></tr>
-                            <tr><td>categoria:</td><td>{{ form.category }}</td></tr>
+                            <tr><td>Nombre</td><td>{{ form.name }}</td></tr>
+                            <tr><td>Categoría</td><td>{{ form.category }}</td></tr>
                         </table>
-
+                        <p class="text-muted small mb-0">
+                            El almacén se crea en tu sucursal. Cada sucursal solo puede tener un almacén por categoría.
+                            Para una sede nueva usa Administrar sucursales: ahí se abre solo el almacén de venta.
+                        </p>
                     </div>
-
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-dismiss="modal">Salir</button>
-                        <button type="submit" id="btn-save" class="btn btn-primary">Guardar Cambios</button>
+                        <button type="submit" id="btn-save" class="btn btn-primary">Guardar</button>
                     </div>
                 </form>
             </div>
         </div>
     </div>
-
-
-
 {% endblock body %}
 
 {% block extrajs %}
+    {{ block.super }}
     <script type="text/javascript">
+        var stockTable = null;
+        if ($('#ss-data-grid').length) {
+            stockTable = $('#ss-data-grid').DataTable({
+                paging: false,
+                scrollX: true,
+                autoWidth: false,
+                order: [[0, 'asc']],
+                columnDefs: [
+                    {orderable: false, targets: [3]}
+                ],
+                language: {
+                    sSearch: "Buscar:",
+                    sInfoThousands: ",",
+                    sLoadingRecords: "Cargando...",
+                    sZeroRecords: "No hay productos",
+                    oPaginate: {
+                        sFirst: "Primero",
+                        sLast: "Último",
+                        sNext: "Siguiente",
+                        sPrevious: "Anterior"
+                    }
+                }
+            });
 
-        $('#ss-data-grid').dataTable({
-              paging: false,
-            "language": {
-                "sSearch":        "Buscar:",
-                "sUrl":           "",
-                "sInfoThousands":  ",",
-                "sLoadingRecords": "Cargando...",
-                "oPaginate": {
-                    "sFirst":    "Primero",
-                    "sLast":    "Último",
-                    "sNext":    "Siguiente",
-                    "sPrevious": "Anterior"
-                },
-            }
-        });
+            $('#subsidiary-filter').on('change', function () {
+                var selected = $(this).val();
+                stockTable.columns('.stock-col').every(function () {
+                    var sub = $(this.header()).attr('data-sub');
+                    this.visible(selected === '' || String(sub) === String(selected));
+                });
+                stockTable.columns.adjust();
+            });
+        }
 
         $("#new-subsidiary-store-form").submit(function (event) {
-
             event.preventDefault();
-
             var data = new FormData($('#new-subsidiary-store-form').get(0));
-
-
-            $("#btn-save").attr("disabled");
+            $("#btn-save").prop("disabled", true);
 
             $.ajax({
                 url: $(this).attr('action'),
@@ -87,24 +102,21 @@
                 cache: false,
                 processData: false,
                 contentType: false,
-                success: function (response, textStatus, xhr) {
+                success: function (response) {
                     if (response.success) {
-                        toastr.success(response.message, '¡Bien hecho!');
+                        toastr.success(response.message, 'Listo');
                         location.reload();
                     }
                 },
-                error: function (jqXhr, textStatus, xhr) {
-                    toastr.error(jqXhr.responseJSON.error, '¡Ocurrio un error!');
+                error: function (jqXhr) {
+                    var message = (jqXhr.responseJSON && jqXhr.responseJSON.error) || 'No se pudo crear el almacén';
+                    toastr.error(message, 'Ocurrió un error');
+                    $("#btn-save").prop("disabled", false);
                 }
+            });
+        });
 
-            });//end ajax
-            $("#btn-save").removeAttr("disabled");
-            $('#modal-subsidiary-store').modal('hide');
-
-        }); //end submit
-
-        // Manejar el cambio de estado del checkbox de habilitado
-        $(document).on('change', '.product-enabled-checkbox', function() {
+        $(document).on('change', '.product-enabled-checkbox', function () {
             var productId = $(this).data('product-id');
             var isEnabled = $(this).is(':checked');
             var checkbox = $(this);
@@ -117,18 +129,16 @@
                     'is_enabled': isEnabled,
                     'csrfmiddlewaretoken': $('[name=csrfmiddlewaretoken]').val()
                 },
-                success: function(response) {
+                success: function (response) {
                     if (response.success) {
-                        toastr.success(response.message, '¡Bien hecho!');
+                        toastr.success(response.message, 'Listo');
                     } else {
-                        toastr.error(response.error, '¡Ocurrió un error!');
-                        // Revertir el checkbox si hay error
+                        toastr.error(response.error, 'Ocurrió un error');
                         checkbox.prop('checked', !isEnabled);
                     }
                 },
-                error: function(xhr, status, error) {
-                    toastr.error('Error al cambiar el estado del producto', '¡Ocurrió un error!');
-                    // Revertir el checkbox si hay error
+                error: function () {
+                    toastr.error('Error al cambiar el estado del producto', 'Ocurrió un error');
                     checkbox.prop('checked', !isEnabled);
                 }
             });

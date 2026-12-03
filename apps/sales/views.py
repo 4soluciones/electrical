@@ -13,8 +13,13 @@ from .api_FACT import send_bill_4_fact, send_receipt_4_fact, send_credit_note_fa
 from .format_dates import validate
 from .models import *
 from .forms import *
+from .subsidiary_setup import (
+    ensure_product_on_all_sales_stores,
+    provision_subsidiary,
+    user_can_manage_subsidiaries,
+)
 import pytz
-from apps.hrm.models import Subsidiary, District, DocumentType, Employee, Worker, Nationality
+from apps.hrm.models import Subsidiary, District, DocumentType, Employee, Worker, Nationality, Establishment
 from apps.comercial.models import DistributionMobil, Truck, DistributionDetail, ClientAdvancement, ClientProduct
 from django.contrib.auth.models import User
 from apps.hrm.views import get_subsidiary_by_user
@@ -33,7 +38,7 @@ from apps.sales.views_SUNAT import send_bill_nubefact, send_receipt_nubefact, qu
     query_api_free_ruc, query_api_peru, send_cancel_bill_nubefact, query_apis_net_dni_ruc
 from apps.sales.models import OrderBill
 from apps.sales.number_to_letters import numero_a_letras, numero_a_moneda
-from django.db.models import Min, Sum, Max, Q, Prefetch, Subquery, OuterRef, Value, Exists
+from django.db.models import Min, Sum, Max, Q, Prefetch, Subquery, OuterRef, Value, Exists, Count
 from electrical import settings
 import os
 from django.db.models import F, IntegerField
@@ -95,6 +100,7 @@ class JsonProductCreate(CreateView):
         if form.is_valid():
             print('isvalid()')
             product = form.save()
+            ensure_product_on_all_sales_stores(product)
             # converting a database model to a dictionary...
             data['product'] = model_to_dict(product)
             # Encode into JSON formatted Data
@@ -2163,34 +2169,253 @@ def get_sales_all_subsidiaries(request):
 def get_products_by_subsidiary(request):
     user_id = request.user.id
     user_obj = User.objects.get(id=user_id)
-    subsidiary = get_subsidiary_by_user(user_obj)
+    try:
+        subsidiary = get_subsidiary_by_user(user_obj)
+    except Worker.DoesNotExist:
+        subsidiary = None
 
-    # Obtener el último precio del kardex para cada producto_store
-    from django.db.models import OuterRef, Subquery, DecimalField
-    from decimal import Decimal
-    
+    from django.db.models import DecimalField
+
     last_kardex_price = Kardex.objects.filter(
         product_store=OuterRef('id')
     ).order_by('-id').values('remaining_price')[:1]
 
-    stores = ProductStore.objects.filter(subsidiary_store__category='V',
-                                         subsidiary_store__subsidiary=subsidiary).select_related('subsidiary_store',
-                                                                                                 'subsidiary_store__subsidiary',
-                                                                                                 'product').prefetch_related(
-        Prefetch(
-            'product__productdetail_set',
-            queryset=ProductDetail.objects.select_related('unit', 'product__product_brand')
-        )
+    subsidiaries = list(Subsidiary.objects.all().order_by('-is_main', 'name'))
+    sales_store_ids = set(
+        SubsidiaryStore.objects.filter(category='V').values_list('subsidiary_id', flat=True)
+    )
+    columns = [{
+        'id': item.id,
+        'name': item.name,
+        'serial': item.serial or '',
+        'is_main': item.is_main,
+        'has_store': item.id in sales_store_ids,
+        'is_current': subsidiary is not None and item.id == subsidiary.id,
+    } for item in subsidiaries]
+
+    product_stores = ProductStore.objects.filter(
+        subsidiary_store__category='V'
+    ).select_related(
+        'product', 'product__product_brand', 'subsidiary_store'
     ).annotate(
-        last_purchase_price=Subquery(last_kardex_price)
+        last_purchase_price=Subquery(
+            last_kardex_price,
+            output_field=DecimalField(max_digits=30, decimal_places=15),
+        )
     ).order_by('product__name')
 
-    form_subsidiary_store = FormSubsidiaryStore()
+    rows = {}
+    for product_store in product_stores:
+        row = rows.get(product_store.product_id)
+        if row is None:
+            brand = ''
+            if product_store.product.product_brand_id:
+                brand = product_store.product.product_brand.name
+            row = {
+                'product': product_store.product,
+                'brand': brand,
+                'price': None,
+                'stocks': {},
+            }
+            rows[product_store.product_id] = row
+        row['stocks'][product_store.subsidiary_store.subsidiary_id] = product_store.stock
+        if row['price'] is None and product_store.last_purchase_price is not None:
+            row['price'] = product_store.last_purchase_price
+
+    product_rows = []
+    for row in sorted(rows.values(), key=lambda item: item['product'].name or ''):
+        cells = []
+        for column in columns:
+            stock = row['stocks'].get(column['id'])
+            cells.append({
+                'missing': stock is None,
+                'low': stock is not None and stock <= row['product'].stock_min,
+                'text': '' if stock is None else '{:.0f}'.format(stock),
+            })
+        row['cells'] = cells
+        product_rows.append(row)
 
     return render(request, 'sales/product_by_subsidiary.html', {
-        'form': form_subsidiary_store,
-        'stores': stores
+        'form': FormSubsidiaryStore(),
+        'columns': columns,
+        'product_rows': product_rows,
+        'can_manage_subsidiaries': user_can_manage_subsidiaries(request.user),
+        'current_subsidiary': subsidiary,
     })
+
+
+def _clean_subsidiary_payload(request):
+    name = (request.POST.get('name') or '').strip()
+    business_name = (request.POST.get('business_name') or '').strip()
+    ruc = (request.POST.get('ruc') or '').strip()
+    serial = (request.POST.get('serial') or '').strip().upper()
+    address = (request.POST.get('address') or '').strip()
+    phone = (request.POST.get('phone') or '').strip()
+    email = (request.POST.get('email') or '').strip()
+    district_id = (request.POST.get('district') or '').strip()
+
+    if not name:
+        return None, 'Ingrese el nombre de la sucursal.'
+    if len(name) > 100:
+        return None, 'El nombre no puede superar 100 caracteres.'
+    if len(business_name) > 45:
+        return None, 'La razón social no puede superar 45 caracteres.'
+    if not ruc.isdigit() or len(ruc) != 11:
+        return None, 'El RUC debe tener 11 dígitos.'
+    if not serial or len(serial) > 4:
+        return None, 'El código de serie es obligatorio y tiene como máximo 4 caracteres.'
+    if len(address) > 200:
+        return None, 'La dirección no puede superar 200 caracteres.'
+    if len(phone) > 45:
+        return None, 'El teléfono no puede superar 45 caracteres.'
+    if len(email) > 50:
+        return None, 'El correo no puede superar 50 caracteres.'
+    if email and '@' not in email:
+        return None, 'El correo no es válido.'
+
+    district = None
+    if district_id:
+        district = District.objects.filter(pk=district_id).first()
+        if district is None:
+            return None, 'El distrito seleccionado no existe.'
+
+    duplicate = Subsidiary.objects.filter(name__iexact=name)
+    subsidiary_id = (request.POST.get('id') or '').strip()
+    if subsidiary_id:
+        duplicate = duplicate.exclude(pk=subsidiary_id)
+    if duplicate.exists():
+        return None, 'Ya existe una sucursal con ese nombre.'
+
+    return {
+        'name': name,
+        'business_name': business_name or None,
+        'ruc': ruc,
+        'serial': serial,
+        'address': address or None,
+        'phone': phone or None,
+        'email': email or None,
+        'district': district,
+        'is_main': request.POST.get('is_main') in ('on', 'true', 'True', '1'),
+    }, None
+
+
+def subsidiary_panel(request):
+    allowed = user_can_manage_subsidiaries(request.user)
+    subsidiaries = Subsidiary.objects.select_related('district').order_by('-is_main', 'name')
+    worker_counts = dict(
+        Establishment.objects.values('subsidiary_id').annotate(total=Count('id')).values_list('subsidiary_id', 'total')
+    )
+    sales_stores = {
+        store.subsidiary_id: store
+        for store in SubsidiaryStore.objects.filter(category='V').select_related('subsidiary')
+    }
+    stock_counts = dict(
+        ProductStore.objects.filter(subsidiary_store__category='V').values(
+            'subsidiary_store__subsidiary_id'
+        ).annotate(total=Count('id')).values_list('subsidiary_store__subsidiary_id', 'total')
+    )
+    rows = []
+    for subsidiary in subsidiaries:
+        store = sales_stores.get(subsidiary.id)
+        rows.append({
+            'id': subsidiary.id,
+            'name': subsidiary.name,
+            'business_name': subsidiary.business_name or '',
+            'ruc': subsidiary.ruc or '',
+            'serial': subsidiary.serial or '',
+            'address': subsidiary.address or '',
+            'phone': subsidiary.phone or '',
+            'email': subsidiary.email or '',
+            'district_id': subsidiary.district_id or '',
+            'district': subsidiary.district.description if subsidiary.district_id and subsidiary.district else '',
+            'is_main': subsidiary.is_main,
+            'workers': worker_counts.get(subsidiary.id, 0),
+            'has_store': store is not None,
+            'store_name': store.name if store else '',
+            'products': stock_counts.get(subsidiary.id, 0),
+        })
+
+    return render(request, 'sales/subsidiary_panel.html', {
+        'allowed': allowed,
+        'rows': rows,
+        'districts': District.objects.all().order_by('description'),
+    })
+
+
+def subsidiary_save(request):
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Método no permitido.'}, status=HTTPStatus.METHOD_NOT_ALLOWED)
+    if not user_can_manage_subsidiaries(request.user):
+        return JsonResponse({'error': 'No tiene permisos para administrar sucursales.'}, status=HTTPStatus.FORBIDDEN)
+
+    payload, error = _clean_subsidiary_payload(request)
+    if error:
+        return JsonResponse({'error': error}, status=HTTPStatus.BAD_REQUEST)
+
+    subsidiary_id = (request.POST.get('id') or '').strip()
+    try:
+        with transaction.atomic():
+            previous_serial = None
+            if subsidiary_id:
+                subsidiary = Subsidiary.objects.get(pk=int(subsidiary_id))
+                previous_serial = subsidiary.serial
+            else:
+                subsidiary = Subsidiary()
+            for field, value in payload.items():
+                setattr(subsidiary, field, value)
+            subsidiary.save()
+            if subsidiary.is_main:
+                Subsidiary.objects.exclude(pk=subsidiary.pk).update(is_main=False)
+            summary = provision_subsidiary(subsidiary, previous_serial=previous_serial)
+    except Subsidiary.DoesNotExist:
+        return JsonResponse({'error': 'La sucursal no existe.'}, status=HTTPStatus.NOT_FOUND)
+    except (ValueError, IntegrityError) as exc:
+        return JsonResponse({'error': str(exc)}, status=HTTPStatus.BAD_REQUEST)
+
+    message = 'Sucursal registrada. El almacén de venta quedó listo con stock independiente.'
+    if summary['products_created']:
+        message += ' Se abrió stock en {} productos.'.format(summary['products_created'])
+    if summary['cash_created']:
+        message += ' Se creó la caja de la sucursal.'
+    elif summary['cash_missing_account']:
+        message += ' No hay cuenta contable 101 para crear la caja; créela en Finanzas.'
+    if not summary['serials_ready']:
+        message += ' Falta el código de serie para emitir comprobantes.'
+
+    return JsonResponse({'success': True, 'message': message}, status=HTTPStatus.OK)
+
+
+def subsidiary_sync(request):
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Método no permitido.'}, status=HTTPStatus.METHOD_NOT_ALLOWED)
+    if not user_can_manage_subsidiaries(request.user):
+        return JsonResponse({'error': 'No tiene permisos para administrar sucursales.'}, status=HTTPStatus.FORBIDDEN)
+
+    products_created = 0
+    cash_created = 0
+    missing_serial = []
+    missing_cash = []
+    try:
+        with transaction.atomic():
+            for subsidiary in Subsidiary.objects.all().order_by('name'):
+                summary = provision_subsidiary(subsidiary)
+                products_created += summary['products_created']
+                cash_created += 1 if summary['cash_created'] else 0
+                if not summary['serials_ready']:
+                    missing_serial.append(subsidiary.name)
+                if summary['cash_missing_account']:
+                    missing_cash.append(subsidiary.name)
+    except IntegrityError as exc:
+        return JsonResponse({'error': str(exc)}, status=HTTPStatus.BAD_REQUEST)
+
+    message = 'Almacenes de venta actualizados. Productos nuevos en stock: {}. Cajas creadas: {}.'.format(
+        products_created, cash_created
+    )
+    if missing_serial:
+        message += ' Sin serie de comprobante: {}.'.format(', '.join(missing_serial))
+    if missing_cash:
+        message += ' Sin cuenta 101 para la caja: {}.'.format(', '.join(missing_cash))
+    return JsonResponse({'success': True, 'message': message}, status=HTTPStatus.OK)
 
 
 @csrf_exempt

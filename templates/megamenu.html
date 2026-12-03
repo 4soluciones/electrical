@@ -37,6 +37,11 @@
                         <li><a class="dropdown-item" href="{% url 'sales:get_products_by_subsidiary' %}"><i
                                 class="fas fa-store"></i> Almacenes </a>
                         </li>
+                        {% if user.is_superuser or perms.hrm.add_subsidiary or perms.admin %}
+                            <li><a class="dropdown-item" href="{% url 'sales:subsidiary_panel' %}"><i
+                                    class="fas fa-building"></i> Sucursales </a>
+                            </li>
+                        {% endif %}
 
 
                         <div class="dropdown-divider"></div>

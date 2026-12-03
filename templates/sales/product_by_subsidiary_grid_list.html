@@ -1,72 +1,82 @@
-{% if stores %}
-
+{% if columns and product_rows %}
     <div class="card roboto-condensed-regular">
-
-        <div class="card-header">
-            <h5 class="card-title text-uppercase roboto-condensed-regular font-weight-bold">Lista de productos por almacen</h5>
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap">
+            <h5 class="card-title text-uppercase roboto-condensed-regular font-weight-bold mb-2 mb-md-0">
+                Stock por sucursal
+            </h5>
+            <div class="form-inline">
+                <label class="mr-2 mb-0" for="subsidiary-filter">Ver</label>
+                <select id="subsidiary-filter" class="form-control form-control-sm">
+                    <option value="">Todas las sucursales</option>
+                    {% for column in columns %}
+                        <option value="{{ column.id }}">{{ column.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
         </div>
-
         <div class="card-body">
-
-            <div class="table-responsive dataTables_wrapper ">
-                <table id="ss-data-grid" class="table table-bordered" cellspacing="0" width="100%">
+            <p class="text-muted small mb-3">
+                Cada columna es el stock del almacén de venta de esa sucursal.
+                En rojo está el stock igual o menor al mínimo.
+                {% if current_subsidiary %}La columna resaltada es tu sede, {{ current_subsidiary.name }}.{% endif %}
+            </p>
+            <div class="table-responsive">
+                <table id="ss-data-grid" class="table table-bordered table-sm" cellspacing="0" width="100%">
                     <thead>
                     <tr class="text-center text-uppercase">
-                        <th>Productos</th>
+                        <th>Producto</th>
                         <th>Marca</th>
-{#                        <th style="width: 10%" scope="col">Nombre</th>#}
-{#                        <th style="width: 10%" scope="col">Categoria</th>#}
-{#                        <th>Unidades</th>#}
-                        <th>Precio de Compra</th>
-                        <th>habilitado</th>
-{#                        <th style="width: 10%" scope="col">Sede</th>#}
-                        <th class="font-weight-bolder align-middle">stock actual</th>
-{#                        <th class="font-weight-bolder align-middle">presentaciones</th>#}
-{#                                            <td class="font-weight-bolder align-middle" style="width: 15%">stock min</td>#}
-{#                                            <td class="font-weight-bolder align-middle" style="width: 15%">precio de compra</td>#}
-{#                        <th class="font-weight-bolder align-middle">habilitado</th>#}
-{#                        <th class="font-weight-bolder align-middle">stock actual</th>#}
+                        <th>Precio de compra</th>
+                        <th>Habilitado</th>
+                        {% for column in columns %}
+                            <th class="stock-col text-center {% if column.is_current %}table-info{% endif %}"
+                                data-sub="{{ column.id }}">
+                                {{ column.name }}
+                                {% if column.is_main %}
+                                    <div class="small font-weight-normal">Principal</div>
+                                {% endif %}
+                                {% if column.serial %}
+                                    <div class="small font-weight-normal">Serie {{ column.serial }}</div>
+                                {% endif %}
+                                {% if not column.has_store %}
+                                    <div class="small text-warning">Sin almacén de venta</div>
+                                {% endif %}
+                            </th>
+                        {% endfor %}
                     </tr>
                     </thead>
                     <tbody>
-                    {% for ss in stores %}
-                        <tr pk="{{ ss.product.id }}">
-
-{#                            <th scope="row">{{ ss.subsidiary_store.id }}</th>#}
-{#                            <td class="align-middle">{{ ss.subsidiary_store.name }}</td>#}
-{#                            <td class="align-middle">#}
-{#                                <p class="font-weight-bolder text-primary">[Exclusivo para las ventas]</p>#}
-{#                            </td>#}
-                            <td class="text-center">{{ ss.product.name }}</td>
-                            <td class="text-center">{{ ss.product.product_brand.name }}</td>
-
+                    {% for row in product_rows %}
+                        <tr>
+                            <td>{{ row.product.name }}</td>
+                            <td class="text-center">{{ row.brand }}</td>
                             <td class="text-center">
-                                {% if ss.last_purchase_price %}
-                                    <span class="font-weight-bold">S/ {{ ss.last_purchase_price|floatformat:3 }}</span>
+                                {% if row.price %}
+                                    <span class="font-weight-bold">S/ {{ row.price|floatformat:3 }}</span>
                                 {% else %}
                                     <span class="text-muted">Sin precio</span>
                                 {% endif %}
                             </td>
-
                             <td class="text-center">
-                                <input type="checkbox" 
-                                       class="product-enabled-checkbox" 
-                                       data-product-id="{{ ss.product.id }}"
-                                       {% if ss.product.is_enabled %}checked{% endif %}>
+                                <input type="checkbox"
+                                       class="product-enabled-checkbox"
+                                       data-product-id="{{ row.product.id }}"
+                                       {% if row.product.is_enabled %}checked{% endif %}>
                             </td>
-                            <td class="{% if ss.stock <= ss.product.stock_min %}text-danger{% else %}text-success{% endif %} text-center font-weight-bold">{{ ss.stock|floatformat:0|safe }}</td>
-{#                            <td class="align-middle">{{ ss.stores.all.count }}</td>#}
-{#                            <td class="align-middle">{{ ss.subsidiary_store.subsidiary.name }}</td>#}
+                            {% for cell in row.cells %}
+                                <td class="text-center font-weight-bold {% if cell.missing %}text-muted{% elif cell.low %}text-danger{% else %}text-success{% endif %}">
+                                    {% if cell.missing %}—{% else %}{{ cell.text }}{% endif %}
+                                </td>
+                            {% endfor %}
                         </tr>
                     {% endfor %}
                     </tbody>
-
                 </table>
             </div>
         </div>
     </div>
+{% elif columns %}
+    <div class="alert alert-info">Hay sucursales registradas, pero todavía no tienen stock de venta. Prepara los almacenes desde el panel de sucursales.</div>
 {% else %}
-    <h1>Lo sentimos, no hay registros.</h1>
+    <div class="alert alert-warning">No hay sucursales registradas.</div>
 {% endif %}
-
-
