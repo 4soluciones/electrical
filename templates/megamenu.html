@@ -45,40 +45,8 @@
 
 
                         <div class="dropdown-divider"></div>
-                        <li><a class="dropdown-item dropdown-toggle" href="#"><i class="fas fa-file-alt"></i> Control de
-                            traspaso de productos </a>
-                            <ul class="submenu dropdown-menu show">
-                                <li><a class="dropdown-item" href="{% url 'comercial:input_workflow' %}"><i
-                                        class="fas fa-sticky-note"></i> Notas de
-                                    entrada</a></li>
-                                <li><a class="dropdown-item" href="{% url 'comercial:output_workflow' %}"><i
-                                        class="far fa-sticky-note"></i> Notas de
-                                    salida</a></li>
-                            </ul>
-                        </li>
-                        <li><a class="dropdown-item dropdown-toggle" href="#"><i class="fas fa-tasks"></i> Generación de
-                            guías y notas de almacén </a>
-                            <ul class="submenu dropdown-menu show">
-                                <li><a class="dropdown-item" href="{% url 'comercial:input_guide' %}"><i
-                                        class="fas fa-file"></i> Registrar de
-                                    nota de
-                                    entrada</a></li>
-                                <li><a class="dropdown-item" href="{% url 'comercial:output_guide' %}"><i
-                                        class="far fa-file"></i> Registrar de
-                                    nota de
-                                    salida</a></li>
-                            </ul>
-                        </li>
-
-                        <li><a class="dropdown-item dropdown-toggle" href="#"><i class="fas fa-copy"></i> Confirmación
-                            de guías por traslado </a>
-                            <ul class="submenu dropdown-menu show">
-
-                                <li><a class="dropdown-item"
-                                       href="{% url 'comercial:input_workflow_from_output' %}"><i
-                                        class="fas fa-clipboard-check"></i> Notas
-                                    de salida para ingresar a almacén</a></li>
-                            </ul>
+                        <li><a class="dropdown-item" href="{% url 'transfers:transfer_list' %}"><i
+                                class="fas fa-exchange-alt"></i> Traspaso de productos entre almacenes de sede </a>
                         </li>
                     {% endif %}
                     {% if perms.sales.view_inventory %}

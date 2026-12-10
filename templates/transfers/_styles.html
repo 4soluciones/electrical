@@ -1,0 +1,257 @@
+<style>
+    .tr-page {
+        padding: .75rem 1rem 2rem;
+        color: #212529;
+    }
+    .tr-page .form-control,
+    .tr-page .btn { border-radius: 4px; }
+    .tr-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 1rem;
+        background: #fff;
+        border: 1px solid #d7e1ea;
+        border-radius: 8px;
+        padding: 1rem 1.15rem;
+        margin-bottom: 1rem;
+        box-shadow: 0 1px 2px rgba(16, 42, 67, .04);
+    }
+    .tr-head-main {
+        min-width: 0;
+        padding-left: .85rem;
+        border-left: 4px solid #0b6fb8;
+    }
+    .tr-kicker {
+        color: #0b6fb8;
+        font-size: .72rem;
+        font-weight: 700;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+        margin-bottom: .2rem;
+    }
+    .tr-page h1.tr-title {
+        color: #102a43 !important;
+        background: transparent !important;
+        text-shadow: none !important;
+        font-size: 1.45rem !important;
+        font-weight: 700 !important;
+        line-height: 1.25 !important;
+        letter-spacing: 0 !important;
+        margin: 0 0 .3rem !important;
+    }
+    .tr-lead {
+        color: #5d7286;
+        margin: 0;
+        font-size: .92rem;
+        max-width: 720px;
+    }
+    .tr-head-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: .4rem;
+        flex: 0 0 auto;
+    }
+    .tr-stat {
+        border: 1px solid #e3ebf2;
+        border-radius: 8px;
+        box-shadow: none;
+        height: 100%;
+        background: #fff;
+    }
+    .tr-stat .card-body { padding: .85rem 1rem; }
+    .tr-stat .tr-stat-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1rem;
+    }
+    .tr-stat .tr-stat-value { font-size: 1.25rem; font-weight: 700; line-height: 1.1; color: #102a43; }
+    .tr-stat .tr-stat-label { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: #6d8294; }
+    .tr-card {
+        border: 1px solid #d7e1ea;
+        border-radius: 8px;
+        box-shadow: none;
+        background: #fff;
+    }
+    .tr-card .card-header {
+        background: #f7fafc;
+        border-bottom: 1px solid #e3ebf2;
+        border-radius: 8px 8px 0 0 !important;
+        font-weight: 700;
+        color: #16324a;
+        padding: .7rem 1rem;
+    }
+    .tr-card .card-header i { color: #0b6fb8; }
+    .tr-label {
+        font-size: .72rem;
+        text-transform: uppercase;
+        letter-spacing: .04em;
+        color: #5d7286;
+        font-weight: 700;
+        margin-bottom: .3rem;
+    }
+    .tr-value { font-weight: 600; color: #16324a; }
+    .tr-table thead th {
+        background: #f4f8fb;
+        border-top: 0;
+        border-bottom: 1px solid #dce6ef;
+        color: #4d6478;
+        font-size: .72rem;
+        text-transform: uppercase;
+        letter-spacing: .04em;
+        vertical-align: middle;
+        white-space: nowrap;
+    }
+    .tr-table td { vertical-align: top; padding-top: .7rem; padding-bottom: .7rem; }
+    .tr-qty.is-invalid { border-color: #dc3545; background: #fff5f5; }
+    .tr-table tbody tr:hover { background: #f8fbfe; }
+    .tr-badge-code {
+        background: #f3f8fc;
+        color: #0b4f86;
+        border: 1px solid #d3e4f3;
+        font-weight: 700;
+        letter-spacing: .02em;
+        padding: .35rem .55rem;
+        border-radius: 6px;
+        display: inline-block;
+    }
+    .tr-status {
+        font-size: .7rem;
+        letter-spacing: .04em;
+        padding: .28rem .55rem;
+        border-radius: 20px;
+        font-weight: 700;
+        display: inline-block;
+    }
+    .tr-status-confirmed { background: #e5f6ec; color: #146c43; }
+    .tr-status-draft { background: #fff4d8; color: #8a5a00; }
+    .tr-empty {
+        border: 1px dashed #cfdbe6;
+        border-radius: 8px;
+        padding: 2rem 1rem;
+        text-align: center;
+        color: #6d8294;
+        background: #fbfcfe;
+    }
+    .tr-empty i { font-size: 1.6rem; color: #9aafc0; margin-bottom: .4rem; }
+    .tr-total-chip {
+        background: #f7fafc;
+        border: 1px solid #dce6ef;
+        border-radius: 8px;
+        padding: .55rem .8rem;
+        min-width: 140px;
+    }
+    .tr-total-chip small { display: block; color: #6d8294; text-transform: uppercase; font-size: .68rem; letter-spacing: .04em; }
+    .tr-total-chip strong { font-size: 1.02rem; color: #102a43; }
+    .tr-search-wrap { position: relative; }
+    .tr-search-results {
+        position: absolute;
+        z-index: 1050;
+        top: calc(100% + 4px);
+        left: 0;
+        right: 0;
+        max-height: 330px;
+        overflow-y: auto;
+        background: #fff;
+        border: 1px solid #d3deea;
+        border-radius: 8px;
+        box-shadow: 0 10px 24px rgba(16, 42, 67, .12);
+        display: none;
+    }
+    .tr-search-results.show { display: block; }
+    .tr-search-item { padding: .65rem .85rem; border-bottom: 1px solid #eef3f7; cursor: pointer; }
+    .tr-search-item:last-child { border-bottom: 0; }
+    .tr-search-item:hover { background: #f4f9fd; }
+    .tr-search-item.disabled { opacity: .55; cursor: not-allowed; }
+    .tr-search-item .tr-name { font-weight: 600; color: #16324a; }
+    .tr-search-item .tr-meta { font-size: .78rem; color: #6d8294; }
+    .tr-serial-list { max-height: 360px; overflow-y: auto; }
+    .tr-serial-option {
+        border: 1px solid #d7e2ec;
+        border-radius: 6px;
+        padding: .45rem .65rem;
+        margin-bottom: .35rem;
+        display: flex;
+        align-items: center;
+        cursor: pointer;
+        background: #fff;
+    }
+    .tr-serial-option:hover { background: #f4f9fd; border-color: #b7d0e6; }
+    .tr-serial-option input { margin-right: .55rem; }
+    .tr-serial-option.selected { background: #eef6ff; border-color: #7eb0d8; }
+    .tr-mini-badge {
+        font-size: .68rem;
+        border-radius: 20px;
+        padding: .15rem .45rem;
+        background: #eef5fb;
+        color: #0b4f86;
+        font-weight: 600;
+    }
+    .tr-serial-chips { margin-top: .35rem; line-height: 1.7; }
+    .tr-serial-chip {
+        display: inline-block;
+        margin: 0 .3rem .25rem 0;
+        padding: .12rem .45rem;
+        border-radius: 4px;
+        background: #eef6ff;
+        border: 1px solid #c5dbef;
+        color: #0d3b66;
+        font-weight: 700;
+        font-size: .78rem;
+        font-family: Consolas, "Courier New", monospace;
+        letter-spacing: .02em;
+    }
+    .tr-serial-missing {
+        display: inline-block;
+        color: #8a5a00;
+        background: #fff7e6;
+        border: 1px solid #f0ddb0;
+        border-radius: 4px;
+        padding: .1rem .4rem;
+        font-size: .75rem;
+    }
+    .tr-route {
+        display: flex;
+        align-items: stretch;
+        gap: .75rem;
+        margin-bottom: 1rem;
+    }
+    .tr-route-card {
+        flex: 1;
+        background: #fff;
+        border: 1px solid #d7e1ea;
+        border-radius: 8px;
+        padding: .9rem 1rem;
+    }
+    .tr-route-card h2 {
+        color: #102a43 !important;
+        font-size: 1.05rem !important;
+        font-weight: 700 !important;
+        margin: 0 0 .15rem !important;
+        background: transparent !important;
+    }
+    .tr-route-arrow {
+        color: #0b6fb8;
+        font-size: 1.15rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+    }
+    @media (max-width: 767px) {
+        .tr-head, .tr-route { flex-direction: column; }
+        .tr-head-actions { justify-content: flex-start; }
+        .tr-route-arrow { width: auto; transform: rotate(90deg); }
+    }
+    @media print {
+        .navbar, .tr-no-print { display: none !important; }
+        .tr-page { padding: 0; }
+        .tr-card, .tr-head, .tr-route-card { box-shadow: none !important; }
+        body, .page-content { background: #fff !important; height: auto !important; overflow: visible !important; }
+    }
+</style>

@@ -1,0 +1,197 @@
+{% extends 'home.html' %}
+{% load static %}
+
+{% block title %}Traspaso de productos entre almacenes de sede{% endblock title %}
+
+{% block body %}
+    {% include 'transfers/_styles.html' %}
+    <div class="tr-page">
+        <div class="tr-head">
+            <div class="tr-head-main">
+                <div class="tr-kicker">Logistica</div>
+                <h1 class="tr-title">Traspaso de productos entre almacenes de sede</h1>
+                <p class="tr-lead">Mueva productos entre almacenes de la misma sede o de otra sede.
+                    Revise el stock, elija las series y confirme. El Kardex queda como TRASLADO, serie TR01.</p>
+            </div>
+            <div class="tr-head-actions tr-no-print">
+                <a href="{% url 'transfers:transfer_create' %}" class="btn btn-primary">
+                    <i class="fas fa-plus mr-1"></i> Nuevo traspaso
+                </a>
+            </div>
+        </div>
+
+        <div class="card tr-card mb-3 tr-no-print">
+            <div class="card-header"><i class="fas fa-filter mr-2"></i>Filtros de busqueda</div>
+            <div class="card-body">
+                <form method="get" action="{% url 'transfers:transfer_list' %}">
+                    <div class="form-row">
+                        <div class="col-md-2 mb-2">
+                            <label class="tr-label">Desde</label>
+                            <input type="date" name="date_start" value="{{ filters.date_start }}"
+                                   class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-2 mb-2">
+                            <label class="tr-label">Hasta</label>
+                            <input type="date" name="date_end" value="{{ filters.date_end }}"
+                                   class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-3 mb-2">
+                            <label class="tr-label">Almacen origen</label>
+                            <select name="origin" class="form-control form-control-sm">
+                                <option value="">Todos</option>
+                                {% for store in stores %}
+                                    <option value="{{ store.id }}"
+                                            {% if filters.origin == store.id|stringformat:'s' %}selected{% endif %}>
+                                        {{ store.subsidiary.name|default:'Sin sede' }} - {{ store.name }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3 mb-2">
+                            <label class="tr-label">Almacen destino</label>
+                            <select name="destination" class="form-control form-control-sm">
+                                <option value="">Todos</option>
+                                {% for store in stores %}
+                                    <option value="{{ store.id }}"
+                                            {% if filters.destination == store.id|stringformat:'s' %}selected{% endif %}>
+                                        {{ store.subsidiary.name|default:'Sin sede' }} - {{ store.name }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-2 mb-2">
+                            <label class="tr-label">Estado</label>
+                            <select name="status" class="form-control form-control-sm">
+                                <option value="">Todos</option>
+                                {% for value, label in status_choices %}
+                                    <option value="{{ value }}"
+                                            {% if filters.status == value %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-8 mb-2">
+                            <label class="tr-label">Buscar</label>
+                            <input type="text" name="search" value="{{ filters.search }}"
+                                   class="form-control form-control-sm"
+                                   placeholder="Numero, producto, codigo o referencia...">
+                        </div>
+                        <div class="col-md-4 mb-2 d-flex align-items-end">
+                            <button type="submit" class="btn btn-primary btn-sm mr-2">
+                                <i class="fas fa-search mr-1"></i> Buscar
+                            </button>
+                            <a href="{% url 'transfers:transfer_list' %}" class="btn btn-outline-secondary btn-sm">
+                                <i class="fas fa-eraser mr-1"></i> Limpiar
+                            </a>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card tr-card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-list-alt mr-2"></i>Historial de traspasos</span>
+                <span class="tr-mini-badge">{{ page_obj.paginator.count }} registro(s)</span>
+            </div>
+            <div class="card-body p-0">
+                {% if transfers %}
+                    <div class="table-responsive">
+                        <table class="table table-hover tr-table mb-0">
+                            <thead>
+                            <tr>
+                                <th class="pl-3">N&deg; traspaso</th>
+                                <th>Fecha</th>
+                                <th>Origen</th>
+                                <th>Destino</th>
+                                <th class="text-center">Items</th>
+                                <th class="text-right">Unidades</th>
+                                <th class="text-center">Estado</th>
+                                <th>Usuario</th>
+                                <th class="text-right pr-3">Accion</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            {% for transfer in transfers %}
+                                <tr>
+                                    <td class="pl-3">
+                                        <span class="tr-badge-code">{{ transfer.display_number }}</span>
+                                    </td>
+                                    <td>
+                                        <span class="tr-value">{{ transfer.date|date:"d/m/Y" }}</span><br>
+                                        <small class="text-muted">{{ transfer.created_at|date:"H:i" }}</small>
+                                    </td>
+                                    <td>
+                                        <span class="tr-value">{{ transfer.origin_store.subsidiary.name|default:'-' }}</span><br>
+                                        <small class="text-muted">{{ transfer.origin_store.name }}</small>
+                                    </td>
+                                    <td>
+                                        <span class="tr-value">{{ transfer.destination_store.subsidiary.name|default:'-' }}</span><br>
+                                        <small class="text-muted">{{ transfer.destination_store.name }}</small>
+                                    </td>
+                                    <td class="text-center">{{ transfer.details.count }}</td>
+                                    <td class="text-right">{{ transfer.total_units|floatformat:2 }}</td>
+                                    <td class="text-center">
+                                        {% if transfer.status == 'C' %}
+                                            <span class="tr-status tr-status-confirmed">
+                                                <i class="fas fa-check mr-1"></i>{{ transfer.get_status_display }}
+                                            </span>
+                                        {% else %}
+                                            <span class="tr-status tr-status-draft">
+                                                <i class="fas fa-pen mr-1"></i>{{ transfer.get_status_display }}
+                                            </span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <small>{{ transfer.user.get_full_name|default:transfer.user.username|default:'-' }}</small>
+                                    </td>
+                                    <td class="text-right pr-3">
+                                        <a href="{% url 'transfers:transfer_detail' transfer.id %}"
+                                           class="btn btn-sm btn-outline-primary" title="Ver detalle">
+                                            <i class="fas fa-eye"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="p-4">
+                        <div class="tr-empty">
+                            <i class="fas fa-inbox d-block"></i>
+                            <h6 class="mb-1">No se encontraron traspasos</h6>
+                            <p class="mb-3">Ajuste los filtros o registre el primer traspaso entre almacenes.</p>
+                            <a href="{% url 'transfers:transfer_create' %}" class="btn btn-primary btn-sm">
+                                <i class="fas fa-plus mr-1"></i> Registrar traspaso
+                            </a>
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+            {% if page_obj.has_other_pages %}
+                <div class="card-footer bg-white d-flex justify-content-between align-items-center">
+                    <small class="text-muted">
+                        Pagina {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}
+                    </small>
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item {% if not page_obj.has_previous %}disabled{% endif %}">
+                            <a class="page-link"
+                               href="?{% if querystring %}{{ querystring }}&{% endif %}page={% if page_obj.has_previous %}{{ page_obj.previous_page_number }}{% else %}1{% endif %}">
+                                &laquo;
+                            </a>
+                        </li>
+                        <li class="page-item disabled">
+                            <span class="page-link">{{ page_obj.number }}</span>
+                        </li>
+                        <li class="page-item {% if not page_obj.has_next %}disabled{% endif %}">
+                            <a class="page-link"
+                               href="?{% if querystring %}{{ querystring }}&{% endif %}page={% if page_obj.has_next %}{{ page_obj.next_page_number }}{% else %}{{ page_obj.paginator.num_pages }}{% endif %}">
+                                &raquo;
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+{% endblock body %}

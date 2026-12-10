@@ -38,7 +38,7 @@ from apps.sales.views_SUNAT import send_bill_nubefact, send_receipt_nubefact, qu
     query_api_free_ruc, query_api_peru, send_cancel_bill_nubefact, query_apis_net_dni_ruc
 from apps.sales.models import OrderBill
 from apps.sales.number_to_letters import numero_a_letras, numero_a_moneda
-from django.db.models import Min, Sum, Max, Q, Prefetch, Subquery, OuterRef, Value, Exists, Count
+from django.db.models import Min, Sum, Max, Q, Prefetch, Subquery, OuterRef, Value, Exists, Count, Case, When
 from electrical import settings
 import os
 from django.db.models import F, IntegerField
@@ -405,7 +405,9 @@ def get_list_kardex(request):
                 'purchase_detail',
                 'order_detail__order',
                 'loan_payment',
-                'credit_note_detail__credit_note'
+                'credit_note_detail__credit_note',
+                'purchase_return_detail__purchase',
+                'transfer',
             ).order_by('id')
 
         t = loader.get_template('sales/kardex_grid_list.html')
@@ -4563,6 +4565,39 @@ def get_price_sale(percentage=None, price=None):
         return round((percentage * price) / 100 + price, 2)
 
 
+def _sales_grid_store_prefetches(subsidiary, serial_number=None):
+    """Almacén de la sede logueada primero. Las series de venta salen de ese almacén."""
+    serial_qs = ProductSerial.objects.all()
+    if serial_number:
+        serial_qs = serial_qs.filter(serial_number=serial_number, status='C')
+    stores = ProductStore.objects.select_related('subsidiary_store__subsidiary').annotate(
+        own_sales_store=Case(
+            When(
+                subsidiary_store__subsidiary=subsidiary,
+                subsidiary_store__category='V',
+                then=Value(0),
+            ),
+            default=Value(1),
+            output_field=IntegerField(),
+        )
+    ).order_by('own_sales_store', 'id')
+    own_stores = stores.filter(
+        subsidiary_store__subsidiary=subsidiary,
+        subsidiary_store__category='V',
+    )
+    return [
+        Prefetch(
+            'productstore_set',
+            queryset=stores.prefetch_related(Prefetch('productserial_set', queryset=serial_qs.all())),
+        ),
+        Prefetch(
+            'productstore_set',
+            queryset=own_stores.prefetch_related(Prefetch('productserial_set', queryset=serial_qs.all())),
+            to_attr='own_sales_stores',
+        ),
+    ]
+
+
 def get_product_sales_grid_new(request):
     if request.method == 'GET':
         user_id = request.user.id
@@ -4571,6 +4606,9 @@ def get_product_sales_grid_new(request):
         product_set = None
         value = request.GET.get('value', '')
         type_search = request.GET.get('type', '')
+        detail_prefetch = Prefetch(
+            'productdetail_set', queryset=ProductDetail.objects.select_related('unit')
+        )
 
         if type_search == 'P':
             array_value = value.split()
@@ -4586,49 +4624,30 @@ def get_product_sales_grid_new(request):
 
             product_set = product_query.filter(full_query, is_enabled=True).select_related(
                 'product_family', 'product_brand').prefetch_related(
-                Prefetch(
-                    'productstore_set',
-                    queryset=ProductStore.objects.select_related('subsidiary_store__subsidiary').prefetch_related(
-                        Prefetch('productserial_set')
-                    )
-                ),
-                Prefetch(
-                    'productdetail_set', queryset=ProductDetail.objects.select_related('unit')
-                ),
+                *_sales_grid_store_prefetches(subsidiary_obj),
+                detail_prefetch,
             ).order_by('id')
 
         elif type_search == 'B':
             product_set = Product.objects.filter(barcode=value, is_enabled=True).select_related(
                 'product_family', 'product_brand').prefetch_related(
-                Prefetch(
-                    'productstore_set',
-                    queryset=ProductStore.objects.select_related('subsidiary_store__subsidiary').prefetch_related(
-                        Prefetch('productserial_set')
-                    )
-                ),
-                Prefetch(
-                    'productdetail_set', queryset=ProductDetail.objects.select_related('unit')
-                ),
+                *_sales_grid_store_prefetches(subsidiary_obj),
+                detail_prefetch,
             ).order_by('id')
 
         elif type_search == 'S':
-            product_set = Product.objects.filter(is_enabled=True, productstore__productserial__status='C',
-                                                 productstore__productserial__serial_number=value).select_related(
+            product_set = Product.objects.filter(
+                is_enabled=True,
+                productstore__subsidiary_store__subsidiary=subsidiary_obj,
+                productstore__subsidiary_store__category='V',
+                productstore__productserial__status='C',
+                productstore__productserial__serial_number=value,
+            ).select_related(
                 'product_family', 'product_brand'
             ).prefetch_related(
-                Prefetch(
-                    'productstore_set',
-                    queryset=ProductStore.objects.select_related('subsidiary_store__subsidiary').prefetch_related(
-                        Prefetch(
-                            'productserial_set',
-                            queryset=ProductSerial.objects.filter(serial_number=value)
-                        )
-                    )
-                ),
-                Prefetch(
-                    'productdetail_set', queryset=ProductDetail.objects.select_related('unit')
-                ),
-            ).order_by('id')
+                *_sales_grid_store_prefetches(subsidiary_obj, serial_number=value),
+                detail_prefetch,
+            ).order_by('id').distinct()
             # product_set = ProductSerial.objects.filter(serial_number=value, status='C',
             #                                            product_store__product__is_enabled=True).select_related(
             #     'product_store', 'product_store__product').order_by('id')
@@ -6583,10 +6602,13 @@ def check_stock(request):
         user_obj = User.objects.get(pk=int(user_id))
         subsidiary_obj = get_subsidiary_by_user(user_obj)
 
-        product_store_obj = ProductStore.objects.get(product__id=product_id,
-                                                     subsidiary_store__subsidiary=subsidiary_obj)
-        stock = product_store_obj.stock
-        if decimal.Decimal(quantity) > stock:
+        product_store_obj = ProductStore.objects.filter(
+            product__id=product_id,
+            subsidiary_store__subsidiary=subsidiary_obj,
+            subsidiary_store__category='V',
+        ).first()
+        stock = product_store_obj.stock if product_store_obj else 0
+        if product_store_obj is None or decimal.Decimal(quantity) > stock:
             flag = False
         return JsonResponse({
             # 'message': 'ff',
@@ -6819,6 +6841,23 @@ def get_all_products(request):
             )
         )
 
+        store_queryset = ProductStore.objects.select_related(
+            'subsidiary_store__subsidiary'
+        ).annotate(
+            last_remaining_quantity=Subquery(
+                Kardex.objects.filter(product_store=OuterRef('id'))
+                    .order_by('-id')
+                    .values('remaining_quantity')[:1]
+            )
+        ).order_by('subsidiary_store__subsidiary__name', 'subsidiary_store__name')
+        sees_all_warehouses = (
+            user_obj.is_superuser
+            or user_obj.is_staff and user_obj.has_module_perms('admin')
+            or user_obj.groups.filter(name__iexact='admin').exists()
+        )
+        if not sees_all_warehouses:
+            store_queryset = store_queryset.exclude(subsidiary_store__subsidiary=3)
+
         product_set = Product.objects.filter(is_enabled=True).select_related(
             'product_family', 'product_brand'
         ).annotate(
@@ -6826,18 +6865,7 @@ def get_all_products(request):
             last_purchase_quantity=Subquery(last_purchase_quantity),
             has_serials=has_serials  # Ahora sí funciona con Exists
         ).prefetch_related(
-            Prefetch(
-                'productstore_set',
-                queryset=ProductStore.objects.select_related('subsidiary_store__subsidiary')
-                    .exclude(subsidiary_store__subsidiary=3)
-                    .annotate(
-                    last_remaining_quantity=Subquery(
-                        Kardex.objects.filter(product_store=OuterRef('id'))
-                            .order_by('-id')
-                            .values('remaining_quantity')[:1]
-                    )
-                )
-            ),
+            Prefetch('productstore_set', queryset=store_queryset),
             Prefetch(
                 'productdetail_set',
                 queryset=ProductDetail.objects.select_related('unit')
@@ -6847,8 +6875,9 @@ def get_all_products(request):
         t = loader.get_template('sales/product_grid_list.html')
         c = ({
             'products': product_set,
-            'total_price_purchase': get_total_price_purchase(product_set)
-            # 'subsidiary': subsidiary_obj
+            'total_price_purchase': get_total_price_purchase(product_set),
+            'subsidiary': subsidiary_obj,
+            'show_all_warehouses': sees_all_warehouses,
         })
 
         return JsonResponse({
@@ -6915,7 +6944,17 @@ def calculate_square_quantity(request):
 def modal_serial(request):
     if request.method == 'GET':
         ps_id = request.GET.get('ps', '')
-        product_store_obj = ProductStore.objects.get(id=int(ps_id))
+        user_obj = User.objects.get(pk=request.user.id)
+        subsidiary_obj = get_subsidiary_by_user(user_obj)
+        product_store_obj = ProductStore.objects.select_related(
+            'subsidiary_store__subsidiary'
+        ).get(id=int(ps_id))
+        store = product_store_obj.subsidiary_store
+        if store is None or store.category != 'V' or store.subsidiary_id != subsidiary_obj.id:
+            return JsonResponse({
+                'success': False,
+                'message': 'Esas series pertenecen a otra sucursal. La venta usa el almacén de tu sede.',
+            }, status=HTTPStatus.OK)
         product_serial_set = ProductSerial.objects.filter(product_store__id=int(ps_id), status='C')
         if product_serial_set.exists():
             product_obj = product_store_obj.product
@@ -7337,22 +7376,34 @@ def save_order(request):
             if unit_obj.name != 'ZZ':
                 if detail['serials'] != '':
                     for serial in detail['serials']:
-                        product_serial_set = ProductSerial.objects.filter(serial_number=serial['Serial'])
-                        if product_serial_set.exists():
-                            product_serial_obj = product_serial_set.last()
-                            product_serial_obj.order_detail = order_detail_obj
-                            product_serial_obj.status = 'V'
-                            product_serial_obj.save()
-                        else:
+                        product_serial_obj = ProductSerial.objects.filter(
+                            serial_number=serial['Serial'],
+                            status='C',
+                            product_store__product=product_obj,
+                            product_store__subsidiary_store=subsidiary_store_sales_obj,
+                        ).order_by('id').first()
+                        if product_serial_obj is None:
                             raise ValidationError(
-                                f"El número de serie {serial['Serial']} no existe, Actualice la Pagina y vuelva a intentar")
+                                "El número de serie {} no está disponible en tu sucursal. Actualice la página y vuelva a intentar".format(
+                                    serial['Serial']
+                                )
+                            )
+                        product_serial_obj.order_detail = order_detail_obj
+                        product_serial_obj.status = 'V'
+                        product_serial_obj.save()
 
                 if order_detail_obj is None:
                     raise ValidationError(
                         "Error al crear el detalle de la orden. Operación cancelada. Actualice")
 
-                store_product_id = int(detail['store'])
-                product_store_obj = ProductStore.objects.get(id=store_product_id)
+                product_store_obj = ProductStore.objects.filter(
+                    product=product_obj,
+                    subsidiary_store=subsidiary_store_sales_obj,
+                ).first()
+                if product_store_obj is None:
+                    raise ValidationError(
+                        'El producto no tiene stock en el almacén de tu sucursal.'
+                    )
                 quantity_minimum_unit = calculate_minimum_unit(quantity, unit_obj, product_obj)
                 kardex_ouput(product_store_obj.id, quantity_minimum_unit, order_detail_obj=order_detail_obj)
 

@@ -643,7 +643,7 @@ class Kardex(models.Model):
     DOCUMENT_CHOICES = (('00', 'OTROS'), ('01', 'FACTURA'), ('03', 'BOLETA DE VENTA'), ('07', 'NOTE DE CREDITO'),
                      ('08', 'NOTA DE DEBITO'), ('09', 'GUIA DE REMISION'))
     TYPE_OPERATION_CHOICES = (('01', 'VENTA'), ('02', 'COMPRA'), ('05', 'DEVOLUCION RECIBIDA'), ('06', 'DEVOLUCION ENTREGADA'),
-                      ('11', 'TRANSFERENCIA ENTRE ALMACENES'), ('12', 'RETIRO'), ('13', 'MERMAS'),
+                      ('11', 'TRANSFERENCIA ENTRE ALMACENES'), ('TR', 'TRASLADO'), ('12', 'RETIRO'), ('13', 'MERMAS'),
                       ('16', 'SALDO INICIAL'), ('09', 'DONACION'), ('99', 'OTROS'))
     id = models.AutoField(primary_key=True)
     operation = models.CharField('Tipo de operación', max_length=2,
@@ -678,6 +678,9 @@ class Kardex(models.Model):
     type_document = models.CharField('Tipo de documento', max_length=2, choices=DOCUMENT_CHOICES, default='00')
     type_operation = models.CharField('Tipo de operación', max_length=2, choices=TYPE_OPERATION_CHOICES, default='99')
     purchase_return_detail = models.ForeignKey('buys.PurchaseReturnDetail', on_delete=models.SET_NULL, null=True, blank=True)
+    transfer = models.ForeignKey(
+        'transfers.Transfer', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='kardex_entries')
 
     class Meta:
         verbose_name = 'Registro de Kardex'

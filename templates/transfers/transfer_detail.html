@@ -1,0 +1,239 @@
+{% extends 'home.html' %}
+{% load static %}
+
+{% block title %}Traspaso {{ transfer.display_number }}{% endblock title %}
+
+{% block body %}
+    {% include 'transfers/_styles.html' %}
+    <div class="tr-page">
+        <div class="tr-head">
+            <div class="tr-head-main">
+                <div class="tr-kicker">Logistica / Detalle</div>
+                <h1 class="tr-title">
+                    Traspaso {{ transfer.display_number }}
+                    {% if transfer.status == 'C' %}
+                        <span class="tr-status tr-status-confirmed ml-1">
+                            <i class="fas fa-check mr-1"></i>{{ transfer.get_status_display }}
+                        </span>
+                    {% else %}
+                        <span class="tr-status tr-status-draft ml-1">
+                            <i class="fas fa-pen mr-1"></i>{{ transfer.get_status_display }}
+                        </span>
+                    {% endif %}
+                </h1>
+                <p class="tr-lead">Movimiento entre almacenes. Las series elegidas se muestran junto a cada producto.</p>
+            </div>
+            <div class="tr-head-actions tr-no-print">
+                <a href="{% url 'transfers:transfer_list' %}" class="btn btn-outline-secondary">
+                    <i class="fas fa-arrow-left mr-1"></i> Volver
+                </a>
+                <button type="button" class="btn btn-outline-secondary" onclick="window.print();">
+                    <i class="fas fa-print mr-1"></i> Imprimir
+                </button>
+                {% if transfer.status == 'B' %}
+                    <button type="button" class="btn btn-outline-danger" id="btn-delete">
+                        <i class="fas fa-trash mr-1"></i> Eliminar
+                    </button>
+                    <button type="button" class="btn btn-primary" id="btn-confirm">
+                        <i class="fas fa-check mr-1"></i> Confirmar traspaso
+                    </button>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if transfer.status == 'B' %}
+            <div class="alert alert-warning d-flex align-items-start">
+                <i class="fas fa-info-circle mr-2 mt-1"></i>
+                <div>
+                    <b>Borrador.</b> Este traspaso aun no modifica el stock. Al confirmarlo se descuenta
+                    el stock del almacen de origen, se incrementa el destino y se generan los movimientos
+                    de Kardex con el tipo <b>TRASLADO</b>.
+                </div>
+            </div>
+            {% if validation_errors %}
+                <div class="alert alert-danger">
+                    <div class="font-weight-bold mb-1">
+                        <i class="fas fa-exclamation-triangle mr-1"></i> No se puede confirmar todavia:
+                    </div>
+                    <ul class="mb-0 pl-3">
+                        {% for error in validation_errors %}<li>{{ error }}</li>{% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+        {% else %}
+            <div class="alert alert-success d-flex align-items-center">
+                <i class="fas fa-check-circle mr-2"></i>
+                <div>
+                    Traspaso confirmado el {{ transfer.confirmed_at|date:"d/m/Y H:i" }}. El stock y el Kardex
+                    ya reflejan el movimiento.
+                </div>
+            </div>
+        {% endif %}
+
+        <div class="tr-route">
+            <div class="tr-route-card">
+                <div class="tr-label"><i class="fas fa-warehouse mr-1"></i> Almacen origen</div>
+                <h2>{{ transfer.origin_store.subsidiary.name|default:'Sin sede' }}</h2>
+                <div class="text-muted">{{ transfer.origin_store.name }}
+                    ({{ transfer.origin_store.get_category_display }})</div>
+            </div>
+            <div class="tr-route-arrow"><i class="fas fa-arrow-right"></i></div>
+            <div class="tr-route-card">
+                <div class="tr-label"><i class="fas fa-warehouse mr-1"></i> Almacen destino</div>
+                <h2>{{ transfer.destination_store.subsidiary.name|default:'Sin sede' }}</h2>
+                <div class="text-muted">{{ transfer.destination_store.name }}
+                    ({{ transfer.destination_store.get_category_display }})</div>
+            </div>
+        </div>
+
+        <div class="card tr-card mb-3">
+            <div class="card-body py-3">
+                <div class="row">
+                    <div class="col-sm-3 mb-2 mb-sm-0">
+                        <div class="tr-label">Fecha</div>
+                        <div class="tr-value">{{ transfer.date|date:"d/m/Y" }}</div>
+                    </div>
+                    <div class="col-sm-3 mb-2 mb-sm-0">
+                        <div class="tr-label">Registrado por</div>
+                        <div class="tr-value">
+                            {{ transfer.user.get_full_name|default:transfer.user.username|default:'-' }}
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="tr-label">Observacion</div>
+                        <div>{{ transfer.observation|default:"Sin observacion."|linebreaksbr }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card tr-card">
+            <div class="card-header"><i class="fas fa-boxes mr-2"></i>Productos trasladados</div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table tr-table mb-0">
+                        <thead>
+                        <tr>
+                            <th class="pl-3">#</th>
+                            <th>Producto</th>
+                            <th class="text-right">Stock origen</th>
+                            <th class="text-right">Stock destino</th>
+                            <th class="text-right pr-3">Cantidad</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {% for detail in details %}
+                            <tr>
+                                <td class="pl-3 text-muted">{{ forloop.counter }}</td>
+                                <td>
+                                    <div class="tr-value">{{ detail.product.name }}</div>
+                                    <small class="text-muted">
+                                        {{ detail.product.code|default:'Sin codigo' }}
+                                    </small>
+                                    {% if detail.product.is_serial %}
+                                        <div class="tr-serial-chips">
+                                            {% for serial in detail.serials.all %}
+                                                <span class="tr-serial-chip">{{ serial.serial_number }}</span>
+                                            {% empty %}
+                                                <span class="tr-serial-missing">Sin series seleccionadas</span>
+                                            {% endfor %}
+                                        </div>
+                                    {% endif %}
+                                </td>
+                                <td class="text-right">{{ detail.origin_stock|floatformat:2 }}</td>
+                                <td class="text-right">{{ detail.destination_stock|floatformat:2 }}</td>
+                                <td class="text-right tr-value pr-3">
+                                    {{ detail.quantity|floatformat:2 }}
+                                    {% if detail.unit %}<small class="text-muted">{{ detail.unit.name }}</small>{% endif %}
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="5" class="text-center text-muted py-4">Sin productos.</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+            var confirmUrl = '{% url "transfers:transfer_confirm" transfer.id %}';
+            var deleteUrl = '{% url "transfers:transfer_delete" transfer.id %}';
+            var listUrl = '{% url "transfers:transfer_list" %}';
+            var csrfToken = '{{ csrf_token }}';
+
+            function notify(type, message) {
+                if (window.toastr) {
+                    toastr.options = {closeButton: true, progressBar: true, timeOut: 4000};
+                    toastr[type](message);
+                } else {
+                    window.alert(message);
+                }
+            }
+
+            var confirmButton = document.getElementById('btn-confirm');
+            if (confirmButton) {
+                confirmButton.addEventListener('click', async function () {
+                    if (!window.confirm('¿Confirmar el traspaso? Esta accion mueve el stock y registra el Kardex.')) {
+                        return;
+                    }
+                    confirmButton.disabled = true;
+                    confirmButton.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Confirmando...';
+                    try {
+                        var response = await fetch(confirmUrl, {
+                            method: 'POST',
+                            headers: {'X-CSRFToken': csrfToken, 'X-Requested-With': 'XMLHttpRequest'}
+                        });
+                        var data = await response.json().catch(function () {
+                            return {errors: ['Respuesta invalida del servidor.']};
+                        });
+                        if (!response.ok) {
+                            notify('error', (data.errors && data.errors[0]) || 'No se pudo confirmar.');
+                            confirmButton.disabled = false;
+                            confirmButton.innerHTML = '<i class="fas fa-check-circle mr-1"></i> Confirmar traspaso';
+                            return;
+                        }
+                        notify('success', data.message);
+                        window.setTimeout(function () { window.location.reload(); }, 700);
+                    } catch (error) {
+                        notify('error', 'No se pudo conectar con el servidor.');
+                        confirmButton.disabled = false;
+                        confirmButton.innerHTML = '<i class="fas fa-check-circle mr-1"></i> Confirmar traspaso';
+                    }
+                });
+            }
+
+            var deleteButton = document.getElementById('btn-delete');
+            if (deleteButton) {
+                deleteButton.addEventListener('click', async function () {
+                    if (!window.confirm('¿Eliminar este borrador de traspaso?')) { return; }
+                    deleteButton.disabled = true;
+                    try {
+                        var response = await fetch(deleteUrl, {
+                            method: 'POST',
+                            headers: {'X-CSRFToken': csrfToken, 'X-Requested-With': 'XMLHttpRequest'}
+                        });
+                        var data = await response.json().catch(function () {
+                            return {errors: ['Respuesta invalida del servidor.']};
+                        });
+                        if (!response.ok) {
+                            notify('error', (data.errors && data.errors[0]) || 'No se pudo eliminar.');
+                            deleteButton.disabled = false;
+                            return;
+                        }
+                        notify('success', data.message);
+                        window.setTimeout(function () { window.location.href = listUrl; }, 600);
+                    } catch (error) {
+                        notify('error', 'No se pudo conectar con el servidor.');
+                        deleteButton.disabled = false;
+                    }
+                });
+            }
+        })();
+    </script>
+{% endblock body %}

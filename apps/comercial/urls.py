@@ -1,7 +1,7 @@
 from django.urls import path
 from django.contrib.auth.decorators import login_required
 from apps.comercial.views import *
-from apps.comercial.views_PDF import guide_print, print_programming_guide, get_input_note, get_output_note, print_ticket, \
+from apps.comercial.views_PDF import guide_print, print_programming_guide, print_ticket, \
     print_ticket, guide, guide_ticket
 
 urlpatterns = [
@@ -32,28 +32,11 @@ urlpatterns = [
     path('update_stock_from_programming/', update_stock_from_programming,
          name='update_stock_from_programming'),
 
-    # IO guides
-    path('output_guide/', login_required(output_guide), name='output_guide'),
-    path('input_guide/', login_required(input_guide), name='input_guide'),
-    path('get_products_by_subsidiary_store/', login_required(get_products_by_subsidiary_store),
-         name='get_products_by_subsidiary_store'),
-    path('create_output_transfer/', login_required(create_output_transfer), name='create_output_transfer'),
-    path('create_input_transfer/', login_required(create_input_transfer), name='create_input_transfer'),
-    path('output_workflow/', login_required(output_workflow), name='output_workflow'),
-    path('input_workflow/', login_required(input_workflow), name='input_workflow'),
-    path('input_workflow_from_output/', login_required(input_workflow_from_output),
-         name='input_workflow_from_output'),
-    path('get_merchandise_of_output/', login_required(get_merchandise_of_output),
-         name='get_merchandise_of_output'),
-    path('new_input_from_output/', login_required(new_input_from_output), name='new_input_from_output'),
-    path('output_change_status/', login_required(output_change_status), name='output_change_status'),
     path('get_stock_by_product_type/', get_stock_by_product_type, name='get_stock_by_product_type'),
 
     # ReportLab
     path('guide_print/', guide_print, name='guide_print'),
     path('print_programming_guide/<int:pk>/', print_programming_guide, name='print_programming_guide'),
-    path('get_input_note/<int:pk>/', get_input_note, name='get_input_note'),
-    path('get_output_note/<int:pk>/', get_output_note, name='get_output_note'),
     path('print_ticket/<int:pk>/', print_ticket, name='print_ticket'),
 
     # DistributionMovil
@@ -104,10 +87,6 @@ urlpatterns = [
 
     # reports
     path('get_distribution_query/', login_required(get_distribution_query), name='get_distribution_query'),
-
-    # Nota de salida
-    path('get_product_by_subsidiary_store_origin/', login_required(get_product_by_subsidiary_store_origin), name='get_product_by_subsidiary_store_origin'),
-    path('get_product_by_subsidiary_store_destiny/', login_required(get_product_by_subsidiary_store_destiny), name='get_product_by_subsidiary_store_destiny'),
 
     # NEW GUIDES
     path('modal_guide/', login_required(modal_guide), name='modal_guide'),

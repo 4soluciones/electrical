@@ -1380,7 +1380,7 @@
             let tr = $(this).closest('tr');
             let _tr_product = $(this).closest('tbody').closest('td').parent('tr');
             let _type_search = _tr_product.attr('type_search');
-            let product_serial = _tr_product.find('td.td-table-stock table.table-stock-headquarters tbody tr').attr('product_serial');
+            let product_serial = _tr_product.find('td.td-table-stock table.table-stock-headquarters tbody tr.my-subsidiary[store_="V"]').attr('product_serial');
 
             let price = parseFloat($(this).attr('ip'));
             let purchase_price = parseFloat(tr.attr('price_purchase'));
@@ -2266,6 +2266,11 @@
         }
 
         $(document).on('click', '.btn-stock', function (e) {
+            let storeRow = $(this).closest('tr');
+            if (!storeRow.hasClass('my-subsidiary') || storeRow.attr('store_') !== 'V') {
+                toastr.warning('Ese stock es de otra sucursal. La venta usa el almacén de tu sede.');
+                return false;
+            }
             let productID = $(this).attr("product");
             let store_id = $(this).attr("ps");
             let stock = $(this).text().trim();

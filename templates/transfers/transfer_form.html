@@ -1,0 +1,698 @@
+{% extends 'home.html' %}
+{% load static %}
+
+{% block title %}Nuevo traspaso entre almacenes de sede{% endblock title %}
+
+{% block body %}
+    {% include 'transfers/_styles.html' %}
+    <div class="tr-page">
+        <div class="tr-head">
+            <div class="tr-head-main">
+                <div class="tr-kicker">Logistica / Nuevo traspaso</div>
+                <h1 class="tr-title">Nuevo traspaso entre almacenes de sede</h1>
+                <p class="tr-lead">Elija origen y destino, revise el stock y, si el producto tiene serie,
+                    seleccione cada numero. Esas series quedan visibles en esta lista y en el detalle.</p>
+            </div>
+            <div class="tr-head-actions tr-no-print">
+                <a href="{% url 'transfers:transfer_list' %}" class="btn btn-outline-secondary">
+                    <i class="fas fa-arrow-left mr-1"></i> Volver
+                </a>
+                <button type="button" class="btn btn-outline-primary tr-submit" data-confirm="0">
+                    <i class="fas fa-save mr-1"></i> Guardar borrador
+                </button>
+                <button type="button" class="btn btn-primary tr-submit" data-confirm="1">
+                    <i class="fas fa-check mr-1"></i> Guardar y confirmar
+                </button>
+            </div>
+        </div>
+
+        <div id="form-errors" class="alert alert-danger d-none" role="alert">
+            <div class="font-weight-bold mb-1"><i class="fas fa-exclamation-triangle mr-1"></i> Revise la informacion</div>
+            <ul class="mb-0 pl-3" id="form-errors-list"></ul>
+        </div>
+
+        <form id="transfer-form" action="{% url 'transfers:transfer_create' %}" method="post"
+              data-products-url="{% url 'transfers:api_products' %}"
+              data-serials-url="{% url 'transfers:api_serials' %}"
+              data-next-url="{% url 'transfers:api_next_number' %}">
+            {% csrf_token %}
+
+            <div class="card tr-card mb-4">
+                <div class="card-header"><i class="fas fa-file-alt mr-2"></i>Datos del traspaso</div>
+                <div class="card-body">
+                    <div class="form-row">
+                        <div class="col-md-2 mb-3">
+                            <label class="tr-label">Fecha</label>
+                            <input type="date" id="transfer-date" class="form-control" value="{{ today }}">
+                        </div>
+                        <div class="col-md-2 mb-3">
+                            <label class="tr-label">Serie</label>
+                            <input type="text" id="transfer-serie" class="form-control text-uppercase"
+                                   value="{{ default_serie }}" maxlength="10">
+                        </div>
+                        <div class="col-md-2 mb-3">
+                            <label class="tr-label">Correlativo</label>
+                            <input type="text" id="transfer-number" class="form-control bg-light"
+                                   value="{{ default_serie }}-{{ next_number|stringformat:'08d' }}" readonly>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label class="tr-label">Almacen origen <span class="text-danger">*</span></label>
+                            <select id="origin-store" class="form-control">
+                                <option value="">Seleccione...</option>
+                                {% for store in stores %}
+                                    <option value="{{ store.id }}"
+                                            {% if default_origin and store.id == default_origin.id %}selected{% endif %}>
+                                        {{ store.subsidiary.name|default:'Sin sede' }} - {{ store.name }}
+                                        ({{ store.get_category_display }})
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label class="tr-label">Almacen destino <span class="text-danger">*</span></label>
+                            <select id="destination-store" class="form-control">
+                                <option value="">Seleccione...</option>
+                                {% for store in stores %}
+                                    <option value="{{ store.id }}"
+                                            {% if default_destination and store.id == default_destination.id %}selected{% endif %}>
+                                        {{ store.subsidiary.name|default:'Sin sede' }} - {{ store.name }}
+                                        ({{ store.get_category_display }})
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-12 mb-1">
+                            <label class="tr-label">Observacion / referencia</label>
+                            <textarea id="transfer-observation" class="form-control" rows="2"
+                                      placeholder="Motivo del traslado, guia de remision, responsable del envio..."></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card tr-card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-boxes mr-2"></i>Productos a trasladar</span>
+                    <span class="tr-mini-badge" id="items-counter">0 producto(s)</span>
+                </div>
+                <div class="card-body">
+                    <div class="form-row mb-3">
+                        <div class="col-lg-8">
+                            <label class="tr-label">Buscar producto en el almacen de origen</label>
+                            <div class="tr-search-wrap">
+                                <div class="input-group">
+                                    <div class="input-group-prepend">
+                                        <span class="input-group-text bg-white"><i class="fas fa-search text-muted"></i></span>
+                                    </div>
+                                    <input type="text" id="product-search" class="form-control"
+                                           autocomplete="off"
+                                           placeholder="Escriba nombre, codigo o codigo de barras...">
+                                </div>
+                                <div class="tr-search-results" id="product-results"></div>
+                            </div>
+                        </div>
+                        <div class="col-lg-4">
+                            <label class="tr-label">Stock del almacen</label>
+                            <div class="alert alert-light border mb-0 py-2 small">
+                                <i class="fas fa-info-circle text-primary mr-1"></i>
+                                Solo se muestran productos con stock disponible. El stock se valida
+                                nuevamente al confirmar.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table tr-table mb-0">
+                            <thead>
+                            <tr>
+                                <th style="width:40px;">#</th>
+                                <th>Producto</th>
+                                <th class="text-right">Stock origen</th>
+                                <th class="text-right">Stock destino</th>
+                                <th style="width:130px;">Cantidad</th>
+                                <th class="text-right" style="width:110px;">Acciones</th>
+                            </tr>
+                            </thead>
+                            <tbody id="items-body"></tbody>
+                        </table>
+                    </div>
+
+                    <div id="items-empty" class="tr-empty mt-3">
+                        <i class="fas fa-box-open d-block"></i>
+                        <h6 class="mb-1">Aun no hay productos</h6>
+                        <p class="mb-0">Busque un producto del almacen de origen y agreguelo a la lista.</p>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="modal fade" id="serialsModal" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title mb-0"><i class="fas fa-barcode mr-2 text-primary"></i>Seleccionar series</h5>
+                        <small class="text-muted" id="serials-product"></small>
+                    </div>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="tr-mini-badge" id="serials-counter">0 seleccionadas</span>
+                        <small class="text-muted">Solo se listan series disponibles en el almacen de origen.</small>
+                    </div>
+                    <input type="text" id="serials-search" class="form-control form-control-sm mb-3"
+                           placeholder="Filtrar por numero de serie...">
+                    <div class="tr-serial-list" id="serials-list"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="serials-clear">
+                        <i class="fas fa-eraser mr-1"></i> Limpiar seleccion
+                    </button>
+                    <button type="button" class="btn btn-primary btn-sm" data-dismiss="modal">
+                        <i class="fas fa-check mr-1"></i> Listo
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            var form = document.getElementById('transfer-form');
+            var originSelect = document.getElementById('origin-store');
+            var destinationSelect = document.getElementById('destination-store');
+            var dateInput = document.getElementById('transfer-date');
+            var serieInput = document.getElementById('transfer-serie');
+            var numberInput = document.getElementById('transfer-number');
+            var observationInput = document.getElementById('transfer-observation');
+            var searchInput = document.getElementById('product-search');
+            var resultsBox = document.getElementById('product-results');
+            var itemsBody = document.getElementById('items-body');
+            var itemsEmpty = document.getElementById('items-empty');
+            var itemsCounter = document.getElementById('items-counter');
+            var errorsBox = document.getElementById('form-errors');
+            var errorsList = document.getElementById('form-errors-list');
+
+            var items = [];
+            var lastOrigin = originSelect.value;
+            var searchTimer = null;
+            var serialModalIndex = -1;
+            var availableSerials = [];
+
+            function money(value) {
+                var number = parseFloat(value || 0);
+                return number.toFixed(2);
+            }
+
+            function escapeHtml(value) {
+                return String(value == null ? '' : value)
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function notify(type, message) {
+                if (window.toastr) {
+                    toastr.options = {closeButton: true, progressBar: true, timeOut: 3500};
+                    toastr[type](message);
+                } else {
+                    window.alert(message);
+                }
+            }
+
+            function csrfToken() {
+                var input = form.querySelector('[name=csrfmiddlewaretoken]');
+                return input ? input.value : '';
+            }
+
+            function hideErrors() {
+                errorsBox.classList.add('d-none');
+                errorsList.innerHTML = '';
+            }
+
+            function showErrors(errors) {
+                errorsList.innerHTML = '';
+                (errors || ['Ocurrio un error inesperado.']).forEach(function (error) {
+                    var li = document.createElement('li');
+                    li.textContent = error;
+                    errorsList.appendChild(li);
+                });
+                errorsBox.classList.remove('d-none');
+                errorsBox.scrollIntoView({behavior: 'smooth', block: 'center'});
+                notify('error', (errors && errors[0]) || 'Revise la informacion.');
+            }
+
+            function findItem(productId) {
+                return items.find(function (item) { return item.id === productId; });
+            }
+
+            function serialSelected(item, serialId) {
+                return item.serials.some(function (serial) { return serial.id === serialId; });
+            }
+
+            function serialCell(item) {
+                if (!item.is_serial) {
+                    return '';
+                }
+                var html = '<div class="small text-muted mb-1">' + item.serials.length +
+                    ' de ' + Math.trunc(item.quantity) + ' serie(s)</div>';
+                if (!item.serials.length) {
+                    return html + '<span class="tr-serial-missing">Seleccione las series</span>';
+                }
+                html += '<div class="tr-serial-chips" style="margin-top:0;">';
+                item.serials.forEach(function (serial) {
+                    html += '<span class="tr-serial-chip">' + escapeHtml(serial.number) + '</span>';
+                });
+                return html + '</div>';
+            }
+
+            function render() {
+                itemsBody.innerHTML = '';
+                itemsEmpty.style.display = items.length ? 'none' : 'block';
+                items.forEach(function (item, index) {
+                    var tr = document.createElement('tr');
+                    tr.setAttribute('data-row', index);
+                    tr.innerHTML =
+                        '<td class="text-muted">' + (index + 1) + '</td>' +
+                        '<td><div class="tr-value">' + escapeHtml(item.name) + '</div>' +
+                        '<small class="text-muted">' + escapeHtml(item.code || '') + '</small>' +
+                        '<div class="tr-serial-cell">' + serialCell(item) + '</div></td>' +
+                        '<td class="text-right"><span class="tr-value">' + money(item.stock) + '</span> ' +
+                        '<small class="text-muted">' + escapeHtml(item.unit || '') + '</small></td>' +
+                        '<td class="text-right"><span class="tr-value tr-dest-stock">' + money(item.dest_stock || 0) +
+                        '</span></td>' +
+                        '<td>' +
+                        '<input type="number" class="form-control form-control-sm tr-qty' +
+                        (item.quantity > item.stock ? ' is-invalid' : '') + '" data-index="' + index + '"' +
+                        ' value="' + item.quantity + '" min="0.01" max="' + item.stock + '"' +
+                        ' step="' + (item.is_serial ? '1' : '0.01') + '"></td>' +
+                        '<td class="text-right text-nowrap">' +
+                        (item.is_serial
+                            ? '<button type="button" class="btn btn-sm btn-outline-info tr-serials" data-index="' +
+                              index + '" title="Seleccionar series"><i class="fas fa-barcode"></i></button> '
+                            : '') +
+                        '<button type="button" class="btn btn-sm btn-outline-danger tr-remove" data-index="' +
+                        index + '" title="Quitar producto"><i class="fas fa-trash"></i></button>' +
+                        '</td>';
+                    itemsBody.appendChild(tr);
+                });
+                updateTotals();
+            }
+
+            function refreshRow(index) {
+                var row = itemsBody.querySelector('tr[data-row="' + index + '"]');
+                var item = items[index];
+                if (!row || !item) { return; }
+                var serialsCell = row.querySelector('.tr-serial-cell');
+                if (serialsCell) { serialsCell.innerHTML = serialCell(item); }
+            }
+
+            function updateTotals() {
+                if (itemsCounter) {
+                    itemsCounter.textContent = items.length + ' producto(s)';
+                }
+            }
+
+            function addProduct(product) {
+                if (findItem(product.id)) {
+                    notify('warning', 'El producto ya esta agregado.');
+                    return;
+                }
+                items.push({
+                    id: product.id,
+                    name: product.name,
+                    code: product.code,
+                    stock: parseFloat(product.stock || 0),
+                    dest_stock: parseFloat(product.dest_stock || 0),
+                    unit: product.unit,
+                    is_serial: !!product.is_serial,
+                    price: parseFloat(product.price || 0),
+                    quantity: 1,
+                    serials: []
+                });
+                render();
+                notify('success', product.name + ' agregado.');
+            }
+
+            function hideResults() {
+                resultsBox.classList.remove('show');
+                resultsBox.innerHTML = '';
+            }
+
+            function renderResults(results) {
+                if (!results.length) {
+                    resultsBox.innerHTML = '<div class="p-3 text-muted small">' +
+                        'No se encontraron productos con stock en el almacen seleccionado.</div>';
+                    resultsBox.classList.add('show');
+                    return;
+                }
+                resultsBox.innerHTML = '';
+                results.forEach(function (product) {
+                    var added = !!findItem(product.id);
+                    var item = document.createElement('div');
+                    item.className = 'tr-search-item' + (added ? ' disabled' : '');
+                    item.innerHTML =
+                        '<div class="d-flex justify-content-between align-items-center">' +
+                        '<div><div class="tr-name">' + escapeHtml(product.name) + '</div>' +
+                        '<div class="tr-meta">' + escapeHtml(product.code || 'Sin codigo') +
+                        (product.barcode ? ' &middot; ' + escapeHtml(product.barcode) : '') + '</div></div>' +
+                        '<div class="text-right"><span class="tr-mini-badge">Origen: ' + money(product.stock) + ' ' +
+                        escapeHtml(product.unit || '') + '</span>' +
+                        ' <span class="tr-mini-badge">Destino: ' + money(product.dest_stock || 0) + '</span>' +
+                        (product.is_serial ? ' <span class="badge badge-info">Series: ' +
+                            product.serials_count + '</span>' : '') +
+                        (added ? ' <span class="badge badge-secondary">Agregado</span>' : '') +
+                        '</div></div>';
+                    item.addEventListener('click', function () {
+                        if (added) { return; }
+                        addProduct(product);
+                        hideResults();
+                        searchInput.value = '';
+                    });
+                    resultsBox.appendChild(item);
+                });
+                resultsBox.classList.add('show');
+            }
+
+            async function fetchProducts(term) {
+                if (!originSelect.value) {
+                    notify('warning', 'Primero seleccione el almacen de origen.');
+                    return;
+                }
+                var url = form.dataset.productsUrl + '?origin_store=' +
+                    encodeURIComponent(originSelect.value) +
+                    '&destination_store=' + encodeURIComponent(destinationSelect.value || '') +
+                    '&term=' + encodeURIComponent(term || '');
+                try {
+                    var response = await fetch(url, {headers: {'X-Requested-With': 'XMLHttpRequest'}});
+                    var data = await response.json();
+                    renderResults(data.results || []);
+                } catch (error) {
+                    notify('error', 'No se pudo cargar la lista de productos.');
+                }
+            }
+
+            function openSerials(index) {
+                if (!originSelect.value) {
+                    notify('warning', 'Seleccione el almacen de origen.');
+                    return;
+                }
+                serialModalIndex = index;
+                var item = items[index];
+                document.getElementById('serials-product').textContent =
+                    item.name + ' - cantidad solicitada: ' + item.quantity;
+                document.getElementById('serials-list').innerHTML =
+                    '<div class="text-center text-muted py-3"><i class="fas fa-spinner fa-spin mr-2"></i>Cargando series...</div>';
+                document.getElementById('serials-search').value = '';
+                $('#serialsModal').modal('show');
+
+                var url = form.dataset.serialsUrl + '?origin_store=' +
+                    encodeURIComponent(originSelect.value) + '&product=' + encodeURIComponent(item.id);
+                fetch(url).then(function (response) {
+                    return response.json();
+                }).then(function (data) {
+                    availableSerials = data.serials || [];
+                    renderSerials();
+                }).catch(function () {
+                    document.getElementById('serials-list').innerHTML =
+                        '<div class="alert alert-danger mb-0">No se pudieron cargar las series.</div>';
+                });
+            }
+
+            function renderSerials() {
+                var item = items[serialModalIndex];
+                if (!item) { return; }
+                var list = document.getElementById('serials-list');
+                if (!availableSerials.length) {
+                    list.innerHTML = '<div class="tr-empty"><i class="fas fa-barcode d-block"></i>' +
+                        '<h6 class="mb-1">Sin series disponibles</h6>' +
+                        '<p class="mb-0">El almacen de origen no tiene series disponibles para este producto.</p></div>';
+                    updateSerialsCounter();
+                    return;
+                }
+                list.innerHTML = '';
+                availableSerials.forEach(function (serial) {
+                    var selected = serialSelected(item, serial.id);
+                    var number = serial.serial_number || ('Serie #' + serial.id);
+                    var label = document.createElement('label');
+                    label.className = 'tr-serial-option' + (selected ? ' selected' : '');
+                    label.setAttribute('data-serial-text', String(number).toLowerCase());
+                    label.innerHTML =
+                        '<input type="checkbox" value="' + serial.id + '" data-number="' +
+                        escapeHtml(number) + '"' + (selected ? ' checked' : '') + '>' +
+                        '<span>' + escapeHtml(number) + '</span>';
+                    list.appendChild(label);
+                });
+                updateSerialsCounter();
+            }
+
+            function updateSerialsCounter() {
+                var item = items[serialModalIndex];
+                if (!item) { return; }
+                document.getElementById('serials-counter').textContent =
+                    item.serials.length + ' de ' + Math.trunc(item.quantity) + ' seleccionada(s)';
+            }
+
+            searchInput.addEventListener('input', function () {
+                window.clearTimeout(searchTimer);
+                var term = searchInput.value.trim();
+                if (!originSelect.value) { return; }
+                if (term.length === 1) { hideResults(); return; }
+                searchTimer = window.setTimeout(function () { fetchProducts(term); }, 250);
+            });
+
+            searchInput.addEventListener('focus', function () {
+                if (originSelect.value) { fetchProducts(searchInput.value.trim()); }
+            });
+
+            document.addEventListener('click', function (event) {
+                if (!event.target.closest('.tr-search-wrap')) { hideResults(); }
+            });
+
+            itemsBody.addEventListener('input', function (event) {
+                if (!event.target.classList.contains('tr-qty')) { return; }
+                var index = parseInt(event.target.getAttribute('data-index'), 10);
+                var item = items[index];
+                if (!item) { return; }
+                var value = parseFloat(event.target.value);
+                item.quantity = isNaN(value) ? 0 : value;
+                event.target.classList.toggle('is-invalid', item.quantity > item.stock);
+                if (item.is_serial) {
+                    var limit = Math.max(0, Math.trunc(item.quantity));
+                    if (item.serials.length > limit) {
+                        item.serials = item.serials.slice(0, limit);
+                        notify('warning', 'Se ajustaron las series a la nueva cantidad.');
+                    }
+                }
+                refreshRow(index);
+                updateTotals();
+            });
+
+            itemsBody.addEventListener('click', function (event) {
+                var removeButton = event.target.closest('.tr-remove');
+                if (removeButton) {
+                    var index = parseInt(removeButton.getAttribute('data-index'), 10);
+                    items.splice(index, 1);
+                    render();
+                    return;
+                }
+                var serialButton = event.target.closest('.tr-serials');
+                if (serialButton) {
+                    openSerials(parseInt(serialButton.getAttribute('data-index'), 10));
+                }
+            });
+
+            document.getElementById('serials-list').addEventListener('change', function (event) {
+                if (!event.target.matches('input[type=checkbox]')) { return; }
+                var item = items[serialModalIndex];
+                if (!item) { return; }
+                var serialId = parseInt(event.target.value, 10);
+                var serialNumber = event.target.getAttribute('data-number') || String(serialId);
+                var limit = Math.max(0, Math.trunc(item.quantity));
+                if (event.target.checked) {
+                    if (item.serials.length >= limit) {
+                        event.target.checked = false;
+                        notify('warning', 'La cantidad solicitada es ' + limit +
+                            '. Aumente la cantidad para seleccionar mas series.');
+                        return;
+                    }
+                    if (!serialSelected(item, serialId)) {
+                        item.serials.push({id: serialId, number: serialNumber});
+                    }
+                } else {
+                    item.serials = item.serials.filter(function (serial) { return serial.id !== serialId; });
+                }
+                event.target.closest('.tr-serial-option').classList.toggle('selected', event.target.checked);
+                updateSerialsCounter();
+                refreshRow(serialModalIndex);
+            });
+
+            document.getElementById('serials-search').addEventListener('input', function () {
+                var term = this.value.toLowerCase().trim();
+                document.querySelectorAll('#serials-list .tr-serial-option').forEach(function (option) {
+                    var visible = !term || option.getAttribute('data-serial-text').indexOf(term) !== -1;
+                    option.style.display = visible ? 'flex' : 'none';
+                });
+            });
+
+            document.getElementById('serials-clear').addEventListener('click', function () {
+                var item = items[serialModalIndex];
+                if (!item) { return; }
+                item.serials = [];
+                renderSerials();
+                refreshRow(serialModalIndex);
+            });
+
+            originSelect.addEventListener('change', function () {
+                if (items.length) {
+                    if (!window.confirm('Cambiar el almacen de origen quitara los productos agregados. ¿Desea continuar?')) {
+                        originSelect.value = lastOrigin;
+                        return;
+                    }
+                    items = [];
+                    render();
+                }
+                lastOrigin = originSelect.value;
+                hideResults();
+            });
+
+            destinationSelect.addEventListener('change', function () {
+                refreshDestinationStock();
+            });
+
+            async function refreshDestinationStock() {
+                if (!originSelect.value || !items.length) { return; }
+                var ids = items.map(function (item) { return item.id; }).join(',');
+                var url = form.dataset.productsUrl + '?origin_store=' +
+                    encodeURIComponent(originSelect.value) +
+                    '&destination_store=' + encodeURIComponent(destinationSelect.value || '') +
+                    '&ids=' + encodeURIComponent(ids);
+                try {
+                    var response = await fetch(url, {headers: {'X-Requested-With': 'XMLHttpRequest'}});
+                    var data = await response.json();
+                    var byId = {};
+                    (data.results || []).forEach(function (product) { byId[product.id] = product; });
+                    items.forEach(function (item) {
+                        var product = byId[item.id];
+                        item.dest_stock = product ? parseFloat(product.dest_stock || 0) : 0;
+                        if (product) { item.stock = parseFloat(product.stock || item.stock); }
+                    });
+                    render();
+                } catch (error) {
+                    notify('warning', 'No se pudo actualizar el stock del almacen destino.');
+                }
+            }
+
+            serieInput.addEventListener('change', function () {
+                var serie = (serieInput.value || 'TR01').trim().toUpperCase();
+                serieInput.value = serie;
+                fetch(form.dataset.nextUrl + '?serie=' + encodeURIComponent(serie))
+                    .then(function (response) { return response.json(); })
+                    .then(function (data) { numberInput.value = data.display; })
+                    .catch(function () { /* el servidor asigna el correlativo al guardar */ });
+            });
+
+            function collectPayload(confirm) {
+                return {
+                    date: dateInput.value,
+                    serie: (serieInput.value || 'TR01').trim().toUpperCase(),
+                    origin_store: originSelect.value,
+                    destination_store: destinationSelect.value,
+                    observation: observationInput.value,
+                    confirm: confirm,
+                    details: items.map(function (item) {
+                        return {
+                            product: item.id,
+                            quantity: item.quantity,
+                            serials: item.serials.map(function (serial) { return serial.id; })
+                        };
+                    })
+                };
+            }
+
+            function validatePayload(payload) {
+                var errors = [];
+                if (!payload.origin_store) { errors.push('Seleccione el almacen de origen.'); }
+                if (!payload.destination_store) { errors.push('Seleccione el almacen de destino.'); }
+                if (payload.origin_store && payload.destination_store &&
+                    payload.origin_store === payload.destination_store) {
+                    errors.push('El almacen de origen y destino deben ser diferentes.');
+                }
+                if (!payload.details.length) { errors.push('Agregue al menos un producto.'); }
+                items.forEach(function (item) {
+                    var quantity = parseFloat(item.quantity);
+                    if (!(quantity > 0)) {
+                        errors.push('La cantidad de ' + item.name + ' debe ser mayor a cero.');
+                    } else if (quantity > item.stock) {
+                        errors.push('Stock insuficiente de ' + item.name + '. Disponible: ' +
+                            money(item.stock) + '.');
+                    }
+                    if (item.is_serial && quantity > 0) {
+                        if (quantity !== Math.trunc(quantity)) {
+                            errors.push(item.name + ': la cantidad debe ser un numero entero.');
+                        } else if (item.serials.length !== Math.trunc(quantity)) {
+                            errors.push(item.name + ': seleccione ' + Math.trunc(quantity) +
+                                ' serie(s). Seleccionadas: ' + item.serials.length + '.');
+                        }
+                    }
+                });
+                return errors;
+            }
+
+            document.querySelectorAll('.tr-submit').forEach(function (button) {
+                button.addEventListener('click', async function () {
+                    hideErrors();
+                    var confirm = button.getAttribute('data-confirm') === '1';
+                    var payload = collectPayload(confirm);
+                    var errors = validatePayload(payload);
+                    if (errors.length) {
+                        showErrors(errors);
+                        return;
+                    }
+                    var buttons = document.querySelectorAll('.tr-submit');
+                    buttons.forEach(function (btn) {
+                        btn.disabled = true;
+                        btn.setAttribute('data-original-html', btn.innerHTML);
+                    });
+                    button.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Guardando...';
+                    try {
+                        var response = await fetch(form.getAttribute('action'), {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-CSRFToken': csrfToken(),
+                                'X-Requested-With': 'XMLHttpRequest'
+                            },
+                            body: JSON.stringify(payload)
+                        });
+                        var data = await response.json().catch(function () {
+                            return {errors: ['Respuesta invalida del servidor.']};
+                        });
+                        if (!response.ok) {
+                            showErrors(data.errors || ['No se pudo guardar el traspaso.']);
+                            return;
+                        }
+                        notify('success', 'Traspaso ' + data.number + ' guardado correctamente.');
+                        window.location.href = data.detail_url;
+                    } catch (error) {
+                        showErrors(['No se pudo conectar con el servidor.']);
+                    } finally {
+                        buttons.forEach(function (btn) {
+                            btn.disabled = false;
+                            var original = btn.getAttribute('data-original-html');
+                            if (original) { btn.innerHTML = original; }
+                        });
+                    }
+                });
+            });
+
+            render();
+        })();
+    </script>
+{% endblock body %}

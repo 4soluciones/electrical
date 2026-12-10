@@ -100,6 +100,10 @@
                             <span class="text-danger" cd="{{ kardex.purchase_return_detail.id }}">
                                 {{ kardex.get_type_operation_display }}<br>{{ kardex.purchase_return_detail.purchase.bill_number|upper }}
                             </span>
+                        {% elif kardex.transfer_id %}
+                            <span class="text-primary">
+                                TRASLADO<br>{{ kardex.transfer.display_number }}
+                            </span>
                         {% endif %}
 
                     </td>
