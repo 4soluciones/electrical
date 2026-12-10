@@ -46,21 +46,21 @@
                             BÚSQUEDA DE PRODUCTOS
                         </legend>
                         <div class="row mb-2">
-                            <div class="col-sm-3 col-md-3 col-lg-3">
-                                {#                            <label for="type_search" class="mb-0 font-weight-bold">&nbsp;</label>#}
+                            <div class="col-sm-3 col-md-3 col-lg-3 mb-2 mb-md-0">
                                 <select id="type_search" name="type-search" aria-label=""
-                                        class="form-control text-center font-weight-bold border-dark"
-                                        style="background-color: #c6efc9">
+                                        class="form-control text-center font-weight-bold border-dark sales-search-input">
                                     <option selected value="P">Producto</option>
                                     <option value="B">Cod. de Barras</option>
                                     <option value="S">Serie</option>
                                 </select>
                             </div>
-                            <div class="col-sm-9 pl-0 pr-4">
-                                {#                            <label for="user_id" class="mb-0 font-weight-bold">&nbsp;</label>#}
-                                <input type="text" id="custom-search-product" aria-label=""
-                                       class="form-control text-uppercase border-dark" style="background-color: #c6efc9"
-                                       placeholder="Ingrese un texto..." autocomplete="off">
+                            <div class="col-sm-9 pl-md-0 pr-md-4">
+                                <div class="sales-search-wrap">
+                                    <input type="text" id="custom-search-product" aria-label=""
+                                           class="form-control text-uppercase border-dark sales-search-input"
+                                           placeholder="Ingrese un texto y presione Enter..." autocomplete="off">
+                                    <span class="sales-search-hint"><i class="fas fa-search mr-1"></i>Enter</span>
+                                </div>
                             </div>
                         </div>
                     </fieldset>

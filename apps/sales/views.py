@@ -5749,6 +5749,7 @@ def save_product_detail(request):
         p3 = request.POST.get('id_p3', 0)
         price_purchase = request.POST.get('id_price_purchase', '')
         quantity_minimum = request.POST.get('quantity_minimum', '')
+        is_serial = request.POST.get('is_serial') in ('1', 'true', 'True', 'on', 'SI', 'si')
         stock_max = 0
         stock_min = 0
         if get_stock_min == '':
@@ -5778,7 +5779,8 @@ def save_product_detail(request):
                 stock_max=stock_max,
                 product_family=product_family_obj,
                 product_brand=product_brand_obj,
-                photo=_photo
+                photo=_photo,
+                is_serial=is_serial
             )
             product_obj.save()
 

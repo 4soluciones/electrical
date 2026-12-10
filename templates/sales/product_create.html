@@ -1,107 +1,83 @@
-<div class="modal-dialog modal-dialog-centered modal-lg" role="document">
-
-    <div class="modal-content">
-
-        <div class="modal-header">
-            <h5 class="modal-title">Registro de producto </h5>
-            <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+<div class="modal-dialog modal-dialog-centered modal-xl" role="document">
+    <div class="modal-content" style="border:0;border-radius:16px;overflow:hidden;box-shadow:0 18px 50px rgba(22,50,74,.18);">
+        <div class="modal-header" style="background:linear-gradient(135deg,#0b6fb8 0%,#0a5f9e 100%);color:#fff;border-bottom:0;padding:18px 24px;">
+            <div>
+                <h5 class="modal-title" style="font-weight:800;font-size:1.15rem;margin:0;"><i class="fas fa-plus-circle mr-2"></i>Nuevo producto</h5>
+                <div style="font-size:.82rem;opacity:.88;margin-top:3px;">Registre la información del producto y su configuración.</div>
+            </div>
+            <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close" style="opacity:.9;text-shadow:none;">
                 <span aria-hidden="true">&times;</span>
             </button>
         </div>
 
-        <form class="needs-validation" id="product-create-form" action="{% url 'sales:json_product_create' %}" method="POST">
+        <form class="needs-validation" id="product-create-form" action="{% url 'sales:json_product_create' %}" method="POST" enctype="multipart/form-data">
             {% csrf_token %}
-
-            <div class="modal-body">
+            <div class="modal-body" style="background:#f4f8fb;padding:20px 24px;">
                 {% include "sales/product_form.html" %}
-            </div><!-- modal-body -->
-
-            <div class="modal-footer">
-
-                <button type="button" class="btn btn-secondary" data-dismiss="modal">Cerrar</button>
-                &nbsp;
-                <button id="btn-product-create-submit" type="submit" class="btn btn-success">Guardar</button>
-
             </div>
-
+            <div class="modal-footer" style="background:#fbfdff;border-top:1px solid #e6eef5;padding:16px 24px;">
+                <button type="button" class="btn btn-light" data-dismiss="modal" style="border-radius:10px;font-weight:700;padding:10px 18px;border:1px solid #cfdae5;color:#486581;">
+                    <i class="fas fa-times mr-1"></i> Cancelar
+                </button>
+                <button id="btn-product-create-submit" type="submit" class="btn btn-primary" style="border-radius:10px;font-weight:700;padding:10px 20px;background:#0b6fb8;border-color:#0b6fb8;box-shadow:0 4px 10px rgba(11,111,184,.18);">
+                    <i class="fas fa-save mr-1"></i> Guardar producto
+                </button>
+            </div>
         </form>
-
     </div>
 </div>
 
-
 <script type="text/javascript">
-
-    $('.newbtn').bind("click" , function () {
-        // $('#id_photo').attr("onchange","readURL(this);");
-        $('#id_photo').trigger('click');
-    });
-
     $("#product-create-form").submit(function (event) {
-        //stop submit the form, we will post it manually.
         event.preventDefault();
-        // Create an FormData object
         var data = new FormData($('#product-create-form').get(0));
-        // disabled the submit button
-        $("#btn-product-create-submit").attr("disabled");
+        var $btn = $("#btn-product-create-submit");
+        $btn.prop("disabled", true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Guardando...');
         $.ajax({
-            url: "/sales/json_product_create/",
+            url: $(this).attr('action'),
             type: "POST",
             data: data,
-            cache: false, //If set to false, it will force requested pages not to be cached by the browser.
-            processData: false, // Important!, it prevent jQuery form transforming the data into a query string
-            contentType: false, //Es imperativo que establezca la opción contentType en false, forzando a jQuery a no agregar un encabezado Content-Type
+            cache: false,
+            processData: false,
+            contentType: false,
             success: function (response, textStatus, xhr) {
-                //Recibe un json serializado
-                console.log(textStatus);
-
-                if(xhr.status === 200){
-
-                    var parse = JSON.parse(response);
-                    product_name = parse['product'].name;
-                    console.log("product_name: " + product_name);
-                    // $('#alert-status').removeAttr("class").addClass("alert alert-success").text("Guardado con exito.").show(1000).delay(3200).hide(300);
-                    toastr.success('Guardado con exito.','¡Bien hecho!');
-
-
+                if (xhr.status === 200) {
+                    toastr.success('Producto guardado correctamente.', 'Bien hecho');
                     $.ajax({
-                        url: '{% url 'sales:json_product_list' %}',
+                        url: '{% url "sales:json_product_list" %}',
                         async: true,
                         dataType: 'json',
                         type: 'GET',
-                        // data: {'search': search},
                         success: function (response) {
-                            $("#product-grid-list").html(response.result);
-                            refreshTable();
+                            if ($("#product-grid-list").length) {
+                                $("#product-grid-list").html(response.result);
+                                if (typeof refreshTable === 'function') { refreshTable(); }
+                            } else {
+                                window.location.reload();
+                            }
                         },
-                        fail: function (response) {
-                            toastr.error ("Error. ", '¡Inconcebible!');
+                        error: function () {
+                            $('#creation').modal('hide');
+                            window.location.reload();
                         }
                     });
-
                 }
-
-                $("#btn-product-create-submit").removeAttr("disabled");
                 $('#creation').modal('hide');
             },
-            error : function(jqXhr, textStatus, xhr) { // provide a bit more info about the error to the console
-
-                if(jqXhr.status === 500){
-
-                    error = jqXhr.responseJSON.error;
-
-                    if (typeof jqXhr.responseJSON.form_invalid.name !== undefined || jqXhr.responseJSON.form_invalid.name !== null) {
-                        toastr.error (jqXhr.responseJSON.form_invalid.name, '¡Inconcebible!');
+            error: function (jqXhr) {
+                var msg = 'No se pudo guardar el producto.';
+                if (jqXhr.status === 500 && jqXhr.responseJSON) {
+                    if (jqXhr.responseJSON.form_invalid && jqXhr.responseJSON.form_invalid.name) {
+                        msg = jqXhr.responseJSON.form_invalid.name;
+                    } else if (jqXhr.responseJSON.error) {
+                        msg = jqXhr.responseJSON.error;
                     }
                 }
-                else{
-                    console.log(" STATUS: " + xhr + " " + textStatus);
-                }
-
-                $("#btn-product-create-submit").removeAttr("disabled");
-                $('#creation').modal('hide');
+                toastr.error(msg, 'Error');
+            },
+            complete: function () {
+                $btn.prop("disabled", false).html('<i class="fas fa-save mr-1"></i> Guardar producto');
             }
-        });//end ajax
-    }); //end submit
-
+        });
+    });
 </script>

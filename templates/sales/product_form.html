@@ -1,234 +1,151 @@
-<div class="card-group">
+<style>
+    .pf-wrap { font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color:#243b53; }
+    .pf-card { background:#fff; border:1px solid #dbe6ef; border-radius:14px; box-shadow:0 6px 18px rgba(22,50,74,.05); overflow:hidden; margin-bottom:16px; }
+    .pf-card-h { padding:14px 18px; border-bottom:1px solid #e6eef5; background:linear-gradient(180deg,#fbfdff 0%,#f5f9fc 100%); display:flex; align-items:center; gap:10px; }
+    .pf-card-h-icon { width:34px; height:34px; border-radius:10px; background:#eaf4fb; color:#0b6fb8; display:flex; align-items:center; justify-content:center; font-size:.9rem; flex:0 0 34px; }
+    .pf-card-h h6 { margin:0; font-weight:800; color:#16324a; font-size:.95rem; }
+    .pf-card-h p { margin:2px 0 0; font-size:.76rem; color:#6b8298; }
+    .pf-card-b { padding:18px; }
+    .pf-label, .pf-wrap label.col-form-label, .pf-wrap .form-group > label { display:block; font-size:.7rem; font-weight:800; color:#5f7386; text-transform:uppercase; letter-spacing:.06em; margin-bottom:6px; }
+    .pf-wrap .form-control { border:1px solid #cfdae5 !important; border-radius:10px !important; min-height:42px; font-size:.9rem; color:#243b53; box-shadow:none !important; }
+    .pf-wrap .form-control:focus { border-color:#7fb2db !important; box-shadow:0 0 0 .2rem rgba(11,111,184,.10) !important; }
+    .pf-wrap textarea.form-control { min-height:96px; }
+    .pf-photo-box { border:1px dashed #c9d9e8; border-radius:14px; background:#f8fbfe; padding:16px; text-align:center; }
+    .pf-photo-box img { max-width:180px; max-height:180px; width:180px; height:180px; object-fit:cover; border-radius:12px; border:1px solid #dbe6ef; background:#fff; }
+    .pf-photo-name { font-size:.75rem; color:#6b8298; margin-top:10px; word-break:break-word; min-height:18px; }
+    .pf-toggle { display:flex; align-items:flex-start; gap:12px; padding:14px 16px; border:1px solid #dbe7f1; border-radius:12px; background:#f8fbfe; margin-bottom:10px; }
+    .pf-toggle input[type=checkbox] { width:18px; height:18px; margin-top:2px; accent-color:#0b6fb8; flex:0 0 18px; }
+    .pf-toggle-title { font-weight:700; color:#16324a; font-size:.9rem; display:block; line-height:1.25; }
+    .pf-toggle-desc { font-size:.76rem; color:#6b8298; display:block; margin-top:2px; line-height:1.45; }
+    .pf-help { font-size:.74rem; color:#6b8298; margin-top:5px; line-height:1.45; }
+    .pf-switch-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    @media (max-width: 767px){ .pf-switch-grid{ grid-template-columns:1fr; } .pf-card-b{ padding:14px; } }
+</style>
 
-    <div class="card bg-light">
-        <!-- <div class="card-header">Descripción</div> -->
-        <div class="card-body">
-
-
-            <div class="form-group row">
-                <label for="" class="col-sm-4 col-form-label">{{ form.name.label }}</label>
-                <div class="col-sm-8">
-                    {{ form.name }}
-                    {% for error in form.name.errors %}
-                        <div class="invalid-feedback">
-                            {{ error }}
+<div class="pf-wrap">
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="pf-card">
+                <div class="pf-card-h">
+                    <div class="pf-card-h-icon"><i class="fas fa-info-circle"></i></div>
+                    <div>
+                        <h6>Información general</h6>
+                        <p>Actualice los datos principales del producto.</p>
+                    </div>
+                </div>
+                <div class="pf-card-b">
+                    <div class="form-row">
+                        <div class="form-group col-md-8">
+                            <label class="pf-label">{{ form.name.label }}</label>
+                            {{ form.name }}
+                            {% for error in form.name.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
                         </div>
-                    {% endfor %}
-                </div>
-            </div>
-
-            <div class="form-group row">
-                <label for="" class="col-sm-4 col-form-label">{{ form.observation.label }}</label>
-                <div class="col-sm-8">{{ form.observation }}</div>
-            </div>
-
-            <div class="form-group row">
-                <label for="" class="col-sm-4 col-form-label">{{ form.code.label }}</label>
-                <div class="col-sm-8">{{ form.code }}</div>
-            </div>
-
-            <div class="form-group row">
-                <label for="" class="col-sm-4 col-form-label">{{ form.stock_min.label }}</label>
-                <div class="col-sm-4">{{ form.stock_min }}</div>
-            </div>
-
-            <div class="form-group row">
-                <label for="" class="col-sm-4 col-form-label">{{ form.stock_max.label }}</label>
-                <div class="col-sm-4">{{ form.stock_max }}</div>
-            </div>
-
-            <div class="form-group row">
-                <label for="" class="col-sm-4 col-form-label">{{ form.product_family.label }}</label>
-                <div class="col-sm-8">{{ form.product_family }}</div>
-            </div>
-
-            <div class="form-group row">
-                <label for="" class="col-sm-4 col-form-label">{{ form.product_brand.label }}</label>
-                <div class="col-sm-8">{{ form.product_brand }}</div>
-            </div>
-
-            <div class="form-group row">
-                <label for="" class="col-sm-4 col-form-label">{{ form.barcode.label }}</label>
-                <div class="col-sm-8">{{ form.barcode }}</div>
-            </div>
-
-
-            <div class="form-group row">
-                <div class="col-sm-4"></div>
-                <div class="col-sm-10">
-                    <div class="form-check">
-                        {{ form.is_enabled }}
-                        <label class="form-check-label" for="id_is_supply">{{ form.is_enabled.label }}</label>
+                        <div class="form-group col-md-4">
+                            <label class="pf-label">{{ form.code.label }}</label>
+                            {{ form.code }}
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col-md-4">
+                            <label class="pf-label">{{ form.product_family.label }}</label>
+                            {{ form.product_family }}
+                        </div>
+                        <div class="form-group col-md-4">
+                            <label class="pf-label">{{ form.product_brand.label }}</label>
+                            {{ form.product_brand }}
+                        </div>
+                        <div class="form-group col-md-4">
+                            <label class="pf-label">{{ form.type_product.label }}</label>
+                            {{ form.type_product }}
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col-md-4">
+                            <label class="pf-label">{{ form.stock_min.label }}</label>
+                            {{ form.stock_min }}
+                        </div>
+                        <div class="form-group col-md-4">
+                            <label class="pf-label">{{ form.stock_max.label }}</label>
+                            {{ form.stock_max }}
+                        </div>
+                        <div class="form-group col-md-4">
+                            <label class="pf-label">{{ form.barcode.label }}</label>
+                            {{ form.barcode }}
+                        </div>
+                    </div>
+                    <div class="form-group mb-0">
+                        <label class="pf-label">{{ form.observation.label }}</label>
+                        {{ form.observation }}
                     </div>
                 </div>
             </div>
 
-            <div class="form-group row">
-                <label for="" class="col-sm-4 col-form-label">{{ form.type_product.label }}</label>
-                <div class="col-sm-8">{{ form.type_product }}</div>
-            </div>
-
-
-            <div class="form-group row">
-                <label for="" class="col-sm-4 col-form-label">{{ form.valvule.label }}</label>
-                <div class="col-sm-8">{{ form.valvule }}</div>
-            </div>
-
-            <div class="form-group row">
-                <label for="" class="col-sm-4 col-form-label">{{ form.product_subcategory.label }}</label>
-                <div class="col-sm-8">{{ form.product_subcategory }}</div>
-            </div>
-
-
-        </div><!-- card-body -->
-
-
-    </div><!-- card -->
-
-    <div class="card bg-light">
-        <!-- <div class="card-header">Información adicional</div> -->
-        <div class="card-body">
-
-
-            <div class="text-center">
-
-                <label class="newbtn border rounded-lg">
-                    <img id="blah" class="img-thumbnail"
-                         src="{% if object %}{{ object.photo.url }}{% else %}http://placehold.it/120x120{% endif %}">
-
-                </label>
-
-                <div class="custom-file mt-3 mb-3">
-                    {{ form.photo }}
-                    <label class="custom-file-label" for="id_photo">
-                        {% if object %}{{ object.photo.url }}{% else %}{{ form.photo.label }}{% endif %}</label>
+            <div class="pf-card">
+                <div class="pf-card-h">
+                    <div class="pf-card-h-icon"><i class="fas fa-sliders-h"></i></div>
+                    <div>
+                        <h6>Configuración</h6>
+                        <p>Control de estado y comportamiento del producto.</p>
+                    </div>
                 </div>
-
-
+                <div class="pf-card-b">
+                    <div class="pf-switch-grid">
+                        <label class="pf-toggle" for="{{ form.is_enabled.id_for_label }}">
+                            {{ form.is_enabled }}
+                            <span>
+                                <span class="pf-toggle-title">Producto habilitado</span>
+                                <span class="pf-toggle-desc">Permite que el producto esté disponible para operaciones.</span>
+                            </span>
+                        </label>
+                        <label class="pf-toggle" for="{{ form.is_serial.id_for_label }}">
+                            {{ form.is_serial }}
+                            <span>
+                                <span class="pf-toggle-title">Maneja series</span>
+                                <span class="pf-toggle-desc">Actívelo solo si cada unidad se controla por número de serie. Al desactivarlo, el producto se tratará como no serializado.</span>
+                            </span>
+                        </label>
+                    </div>
+                    <div class="pf-help mt-2"><i class="fas fa-info-circle mr-1" style="color:#7da7ca;"></i>Si cambia “Maneja series”, el traspaso/venta usará esta configuración al agregar el producto nuevamente.</div>
+                </div>
             </div>
+        </div>
 
-
-            <div class="form-group row">
-                <div class="col-sm-2"></div>
-                <div class="col-sm-10">
-                    <div class="form-check">
-                        {{ form.is_supply }}
-                        <label class="form-check-label" for="id_is_supply">{{ form.is_supply.label }}</label>
+        <div class="col-lg-4">
+            <div class="pf-card">
+                <div class="pf-card-h">
+                    <div class="pf-card-h-icon"><i class="fas fa-image"></i></div>
+                    <div>
+                        <h6>Imagen</h6>
+                        <p>Vista previa del producto.</p>
+                    </div>
+                </div>
+                <div class="pf-card-b">
+                    <div class="pf-photo-box">
+                        <label class="newbtn m-0" for="id_photo" style="cursor:pointer;">
+                            <img id="blah" class="img-thumbnail"
+                                 src="{% if object and object.photo %}{{ object.photo.url }}{% else %}http://placehold.it/180x180{% endif %}" alt="Vista previa">
+                        </label>
+                        <div class="pf-photo-name" id="pf-photo-name">{% if object and object.photo %}Imagen actual{% else %}Sin imagen seleccionada{% endif %}</div>
+                        <label class="btn btn-outline-secondary mt-3 mb-0" for="id_photo" style="border-radius:10px;font-weight:700;padding:8px 14px;">
+                            <i class="fas fa-upload mr-1"></i> Cambiar imagen
+                        </label>
+                        <div class="d-none">{{ form.photo }}</div>
+                        <div class="pf-help mt-3">Seleccione una imagen JPG o PNG para reemplazar la actual.</div>
                     </div>
                 </div>
             </div>
+        </div>
+    </div>
+</div>
 
-
-            <div class="form-group row">
-                <div class="col-sm-2"></div>
-                <div class="col-sm-10">
-                    <div class="form-check">
-                        {{ form.is_merchandise }}
-                        <label class="form-check-label" for="id_is_merchandise">{{ form.is_merchandise.label }}</label>
-                    </div>
-                </div>
-            </div>
-
-            <div class="form-group row">
-                <div class="col-sm-2"></div>
-                <div class="col-sm-10">
-                    <div class="form-check">
-                        {{ form.is_epp }}
-                        <label class="form-check-label" for="id_is_epp">{{ form.is_epp.label }}</label>
-                    </div>
-                </div>
-            </div>
-
-            <div class="form-group row">
-                <div class="col-sm-2"></div>
-                <div class="col-sm-10">
-                    <div class="form-check">
-                        {{ form.is_equipment }}
-                        <label class="form-check-label" for="id_is_equipment">{{ form.is_equipment.label }}</label>
-                    </div>
-                </div>
-            </div>
-
-            <div class="form-group row">
-                <div class="col-sm-2"></div>
-                <div class="col-sm-10">
-                    <div class="form-check">
-                        {{ form.is_machine }}
-                        <label class="form-check-label" for="id_is_machine">{{ form.is_machine.label }}</label>
-                    </div>
-                </div>
-            </div>
-
-
-            <div class="form-group row">
-                <div class="col-sm-2"></div>
-                <div class="col-sm-10">
-                    <div class="form-check">
-                        {{ form.is_purchased }}
-                        <label class="form-check-label" for="id_is_purchased">{{ form.is_purchased.label }}</label>
-                    </div>
-                </div>
-            </div>
-
-
-            <div class="form-group row">
-                <div class="col-sm-2"></div>
-                <div class="col-sm-10">
-                    <div class="form-check">
-                        {{ form.is_manufactured }}
-                        <label class="form-check-label"
-                               for="id_is_manufactured">{{ form.is_manufactured.label }}</label>
-                    </div>
-                </div>
-            </div>
-
-
-            <div class="form-group row">
-                <div class="col-sm-2"></div>
-                <div class="col-sm-10">
-                    <div class="form-check">
-                        {{ form.is_imported }}
-                        <label class="form-check-label" for="id_is_imported">{{ form.is_imported.label }}</label>
-                    </div>
-                </div>
-            </div>
-
-
-            <div class="form-group row">
-                <div class="col-sm-2"></div>
-                <div class="col-sm-10">
-                    <div class="form-check">
-                        {{ form.is_granel }}
-                        <label class="form-check-label" for="id_is_imported">{{ form.is_granel.label }}</label>
-                    </div>
-                </div>
-            </div>
-
-
-            <style>
-
-                #id_photo {
-                    /* display: none; */
-                }
-
-                .newbtn {
-                    cursor: pointer;
-                }
-
-                #blah {
-                    height: 150px;
-                }
-
-                .custom-file-label {
-                    padding: 0.375rem 0.7rem;
-                    color: #495057;
-                    background-color: #dee2e6;
-                    font-size: x-small;
-                    text-align: left;
-                }
-            </style>
-
-        </div><!-- card-body -->
-    </div><!-- card -->
-
-</div><!-- card-group -->
+<script>
+    (function () {
+        var photo = document.getElementById('id_photo');
+        var nameEl = document.getElementById('pf-photo-name');
+        if (photo) {
+            photo.addEventListener('change', function () {
+                if (nameEl && photo.files && photo.files[0]) { nameEl.textContent = photo.files[0].name; }
+            });
+        }
+    })();
+</script>

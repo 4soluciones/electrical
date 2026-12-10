@@ -56,9 +56,13 @@
                                         <tr store_="{{ product_store.subsidiary_store.category }}"
                                             store_id="{{ product_store.id }}"
                                             product_serial="{% if product_store.productserial_set.all %}true{% else %}false{% endif %}"
-                                            class="{% if product_store.subsidiary_store.subsidiary.id == subsidiary.id %}text-danger my-subsidiary{% endif %}">
-                                            <td class="align-middle">{{ product_store.subsidiary_store.subsidiary.name }}</td>
-                                            {#                                        <td class="item-stock align-middle {% if product_store.subsidiary_store.category == 'V' and product_store.subsidiary_store.subsidiary.id == subsidiary.id %}bg-success text-white {% endif %}" style="font-size: 15px">#}
+                                            class="{% if product_store.subsidiary_store.subsidiary.id == subsidiary.id %}my-subsidiary is-my-store{% else %}is-other-store{% endif %}">
+                                            <td class="align-middle store-name-cell">
+                                                {% if product_store.subsidiary_store.subsidiary.id == subsidiary.id %}
+                                                    <span class="store-pin" title="Tu almacén"><i class="fas fa-map-marker-alt"></i></span>
+                                                {% endif %}
+                                                {{ product_store.subsidiary_store.subsidiary.name }}
+                                            </td>
                                             <td class="item-stock align-middle text-white {% if product_store.productserial_set.all %}bg-success{% else %}bg-warning{% endif %}"
                                                 style="font-size: 15px">
                                                 <button type="button" ps="{{ product_store.id }}"

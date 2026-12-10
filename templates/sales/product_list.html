@@ -30,8 +30,9 @@
                     <button type="button" onclick="showModalView('modal_brand_save')"
                             class="btn-sm btn-outline-success ml-1 mr-1">Marca
                     </button>
-                    <button type="button" onclick="showAllProducts()"
-                            class="btn-sm btn-outline-success ml-1 mr-1">Mostrar todo
+                    <button type="button" onclick="showAllProducts()" id="btn-show-all-products"
+                            class="btn-sm btn-outline-success ml-1 mr-1">
+                        <i class="fas fa-list mr-1"></i>Mostrar todo
                     </button>
                     {#                    <button type="button" onclick="showModalView('modal_category_save')"#}
                     {#                            class="btn-sm btn-outline-success ml-1 mr-1">Categoria#}
@@ -95,6 +96,58 @@
             </div>
         </div>
 
+        <style>
+            /* Keep header controls aligned (select2 was forcing full-width row) */
+            #brand_id + .select2-container { width: 220px !important; min-width: 180px; flex: 0 0 auto; }
+            #brand_id + .select2-container .select2-selection--single { height: 38px; border-color: #ced4da; }
+            #brand_id + .select2-container .select2-selection__rendered { line-height: 36px; }
+            #brand_id + .select2-container .select2-selection__arrow { height: 36px; }
+            @media (max-width: 768px) {
+                #brand_id + .select2-container { width: 100% !important; }
+            }
+            .pl-loader-wrap {
+                display: none;
+                padding: 28px 16px;
+                border: 1px solid #dbe7f1;
+                border-radius: 14px;
+                background: linear-gradient(180deg, #fbfdff 0%, #f3f8fc 100%);
+                box-shadow: 0 8px 24px rgba(22, 50, 74, 0.06);
+                margin-bottom: 16px;
+            }
+            .pl-loader-wrap.is-visible { display: block; }
+            .pl-loader-inner { display: flex; align-items: center; gap: 16px; }
+            .pl-spinner {
+                width: 42px; height: 42px; flex: 0 0 42px;
+                border-radius: 50%;
+                border: 3px solid #d7e7f4;
+                border-top-color: #0b6fb8;
+                border-right-color: #3aa0e8;
+                animation: plSpin .8s linear infinite;
+            }
+            .pl-loader-title { font-weight: 700; color: #16324a; margin: 0; font-size: 1rem; }
+            .pl-loader-text { color: #5f7386; margin: 2px 0 0; font-size: .86rem; }
+            .pl-loader-bar {
+                margin-top: 14px; height: 6px; background: #e6eef5; border-radius: 999px; overflow: hidden; position: relative;
+            }
+            .pl-loader-bar span {
+                position: absolute; left: -35%; width: 35%; top: 0; bottom: 0;
+                background: linear-gradient(90deg, rgba(11,111,184,0), #0b6fb8, rgba(58,160,232,.2));
+                border-radius: 999px; animation: plBar 1.1s ease-in-out infinite;
+            }
+            .pl-grid-loading { opacity: .45; transition: opacity .2s ease; pointer-events: none; }
+            @keyframes plSpin { to { transform: rotate(360deg); } }
+            @keyframes plBar { 0% { left: -35%; } 100% { left: 100%; } }
+        </style>
+        <div id="product-list-loader" class="pl-loader-wrap" aria-live="polite">
+            <div class="pl-loader-inner">
+                <div class="pl-spinner" aria-hidden="true"></div>
+                <div>
+                    <p class="pl-loader-title" id="product-list-loader-title">Cargando productos</p>
+                    <p class="pl-loader-text" id="product-list-loader-text">Estamos consultando la información, espere un momento...</p>
+                </div>
+            </div>
+            <div class="pl-loader-bar"><span></span></div>
+        </div>
         <div id="product-grid-list"></div>
 
     </div>
@@ -324,6 +377,8 @@
 
         $('#brand_id').select2({
             theme: 'bootstrap4',
+            width: '220px',
+            placeholder: 'SELECCIONE...'
         });
 
         {#function refreshTable() {#}
@@ -457,12 +512,32 @@
             }
         });
 
-        function getProducts($criteria, $value, $brand) {
+        function showProductListLoader(title, text) {
+            $('#product-list-loader-title').text(title || 'Cargando productos');
+            $('#product-list-loader-text').text(text || 'Estamos consultando la información, espere un momento...');
+            $('#product-list-loader').addClass('is-visible');
+            $('#product-grid-list').addClass('pl-grid-loading');
+        }
+        function hideProductListLoader() {
+            $('#product-list-loader').removeClass('is-visible');
+            $('#product-grid-list').removeClass('pl-grid-loading');
+        }
 
+        function getProducts($criteria, $value, $brand) {
+            var label = 'Cargando productos';
+            var detail = 'Estamos consultando la información, espere un momento...';
+            if ($criteria === 'name_contains') {
+                label = 'Buscando productos';
+                detail = 'Buscando coincidencias para "' + ($value || '') + '"...';
+            } else if ($criteria === 'brand' || ($brand && $brand !== '' && $brand !== '0' && (!$value || $value === ''))) {
+                label = 'Filtrando por marca';
+                detail = 'Cargando productos de la marca seleccionada...';
+            }
+            showProductListLoader(label, detail);
             $.ajax({
                 url: '/sales/get_product_by_criteria/',
                 async: true,
-                dataType: 'json', // for response
+                dataType: 'json',
                 type: 'GET',
                 data: {
                     'value': $value,
@@ -473,20 +548,23 @@
                 headers: {"X-CSRFToken": '{{ csrf_token }}'},
                 success: function (response, textStatus, xhr) {
                     if (xhr.status === 200) {
-                        toastr.success(response.message, '¡Bien hecho!');
                         $('#product-grid-list').html(response.grid);
+                        toastr.success(response.message, 'Bien hecho');
                     }
                 },
-                error: function (jqXhr, textStatus, xhr) { // provide a bit more info about the error to the console
+                error: function (jqXhr, textStatus, xhr) {
                     if (jqXhr.status === 500) {
-                        toastr.error(jqXhr.responseJSON.error, '¡Error de Consulta!');
+                        toastr.error(jqXhr.responseJSON.error, 'Error de consulta');
                     } else {
                         if (textStatus === 'timeout') {
-                            toastr.error('Failed from timeout', '¡Error de Consulta!');
+                            toastr.error('La consulta tardó demasiado. Intente nuevamente.', 'Error de consulta');
                         } else {
                             console.log(" STATUS: " + xhr + " " + textStatus);
                         }
                     }
+                },
+                complete: function () {
+                    hideProductListLoader();
                 }
             });
         }
@@ -570,12 +648,12 @@
 
         $(document).on('change', '#brand_id', function () {
             let brand_id = $(this).val();
-            if (brand_id === null) {
-                toastr.warning('¡Favor escoger primero una marca de la lista', 'Error de Datos');
+            if (brand_id === null || brand_id === '' || brand_id === '0') {
+                $('#product-grid-list').html('');
                 return false;
             }
-            $('#custom-input-product-by-name').val('')
-            getProducts("", "", brand_id);
+            $('#custom-input-product-by-name').val('');
+            getProducts('brand', '', brand_id);
         });
 
         /*$(document).on('click', '#btn-search-brand', function () {
@@ -624,34 +702,36 @@
         $("#btn-type-change").trigger('click');*/
 
         function showAllProducts() {
-
+            showProductListLoader('Cargando todos los productos', 'Estamos preparando el listado completo, esto puede tardar unos segundos...');
             $.ajax({
                 url: '/sales/get_all_products/',
                 async: true,
-                dataType: 'json', // for response
+                dataType: 'json',
                 type: 'GET',
                 data: {},
                 contentType: 'application/json;charset=UTF-8',
                 headers: {"X-CSRFToken": '{{ csrf_token }}'},
                 success: function (response, textStatus, xhr) {
                     if (xhr.status === 200) {
-                        toastr.success(response.message, '¡Bien hecho!');
                         $('#product-grid-list').html(response.grid);
+                        toastr.success(response.message, 'Bien hecho');
                     }
                 },
-                error: function (jqXhr, textStatus, xhr) { // provide a bit more info about the error to the console
+                error: function (jqXhr, textStatus, xhr) {
                     if (jqXhr.status === 500) {
-                        toastr.error(jqXhr.responseJSON.error, '¡Error de Consulta!');
+                        toastr.error(jqXhr.responseJSON.error, 'Error de consulta');
                     } else {
                         if (textStatus === 'timeout') {
-                            toastr.error('Failed from timeout', '¡Error de Consulta!');
+                            toastr.error('La consulta tardó demasiado. Intente nuevamente.', 'Error de consulta');
                         } else {
                             console.log(" STATUS: " + xhr + " " + textStatus);
                         }
                     }
+                },
+                complete: function () {
+                    hideProductListLoader();
                 }
             });
-
         }
 
 

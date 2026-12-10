@@ -1,238 +1,284 @@
 {% load static %}
-<div class="card-group">
+<style>
+    .np-wrap { font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #243b53; }
+    .np-hero {
+        display:flex; align-items:flex-start; justify-content:space-between; gap:16px;
+        padding: 18px 20px; border:1px solid #dbe7f1; border-radius:14px;
+        background: linear-gradient(135deg, #f7fbff 0%, #eef6fd 100%);
+        margin-bottom: 18px;
+    }
+    .np-hero-title { margin:0; font-size:1.2rem; font-weight:800; color:#16324a; letter-spacing:-.01em; }
+    .np-hero-sub { margin:4px 0 0; font-size:.86rem; color:#5f7386; }
+    .np-badge {
+        display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px;
+        background:#eaf4fb; color:#0b5f9e; border:1px solid #cfe2f1; font-size:.72rem; font-weight:700;
+        white-space:nowrap;
+    }
+    .np-card {
+        background:#fff; border:1px solid #dbe6ef; border-radius:14px; box-shadow:0 6px 18px rgba(22,50,74,.05);
+        overflow:hidden; margin-bottom:16px;
+    }
+    .np-card-h {
+        padding:14px 18px; border-bottom:1px solid #e6eef5; background:linear-gradient(180deg,#fbfdff 0%,#f5f9fc 100%);
+        display:flex; align-items:center; gap:10px;
+    }
+    .np-card-h-icon {
+        width:34px; height:34px; border-radius:10px; background:#eaf4fb; color:#0b6fb8;
+        display:flex; align-items:center; justify-content:center; font-size:.9rem; flex:0 0 34px;
+    }
+    .np-card-h h6 { margin:0; font-weight:800; color:#16324a; font-size:.95rem; }
+    .np-card-h p { margin:2px 0 0; font-size:.76rem; color:#6b8298; }
+    .np-card-b { padding:18px; }
+    .np-label {
+        display:block; font-size:.7rem; font-weight:800; color:#5f7386; text-transform:uppercase;
+        letter-spacing:.06em; margin-bottom:6px;
+    }
+    .np-label .req { color:#dc3545; }
+    .np-input, .np-wrap .form-control, .np-wrap select.form-control {
+        border:1px solid #cfdae5 !important; border-radius:10px !important; min-height:42px;
+        font-size:.9rem; color:#243b53; box-shadow:none !important; transition:border-color .15s, box-shadow .15s;
+    }
+    .np-input:focus, .np-wrap .form-control:focus, .np-wrap select.form-control:focus {
+        border-color:#7fb2db !important; box-shadow:0 0 0 .2rem rgba(11,111,184,.10) !important;
+    }
+    .np-help { font-size:.74rem; color:#6b8298; margin-top:5px; line-height:1.45; }
+    .np-photo-box {
+        border:1px dashed #c9d9e8; border-radius:14px; background:#f8fbfe; padding:16px; text-align:center;
+        height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    }
+    .np-photo-box img { max-width:180px; max-height:180px; width:180px; height:180px; object-fit:cover; border-radius:12px; border:1px solid #dbe6ef; background:#fff; }
+    .np-photo-name { font-size:.75rem; color:#6b8298; margin-top:10px; word-break:break-word; }
+    .np-toggle {
+        display:flex; align-items:flex-start; gap:12px; padding:14px 16px; border:1px solid #dbe7f1;
+        border-radius:12px; background:#f8fbfe; cursor:pointer; margin:0;
+    }
+    .np-toggle input[type=checkbox] { width:18px; height:18px; margin-top:2px; accent-color:#0b6fb8; flex:0 0 18px; }
+    .np-toggle-title { font-weight:700; color:#16324a; font-size:.9rem; display:block; }
+    .np-toggle-desc { font-size:.76rem; color:#6b8298; display:block; margin-top:2px; line-height:1.45; }
+    .np-divider { height:1px; background:#e8eff5; margin:4px 0 18px; }
+    .np-section-label { font-size:.72rem; font-weight:800; color:#0b6fb8; text-transform:uppercase; letter-spacing:.08em; margin-bottom:14px; display:flex; align-items:center; gap:8px; }
+    .np-section-label:after { content:""; flex:1; height:1px; background:#dbeaf5; }
+    .np-footer {
+        display:flex; justify-content:flex-end; gap:10px; padding:16px 20px; border-top:1px solid #e6eef5; background:#fbfdff; border-radius:0 0 14px 14px;
+    }
+    .np-btn { border-radius:10px; font-weight:700; padding:10px 20px; font-size:.9rem; }
+    .np-btn-primary { background:#0b6fb8; border:1px solid #0b6fb8; color:#fff; box-shadow:0 4px 10px rgba(11,111,184,.18); }
+    .np-btn-primary:hover { background:#095f9e; border-color:#095f9e; color:#fff; }
+    .np-btn-light { background:#fff; border:1px solid #cfdae5; color:#486581; }
+    .np-btn-light:hover { background:#f7fafc; color:#16324a; }
+    @media (max-width: 767px) {
+        .np-hero { flex-direction:column; }
+        .np-card-b { padding:14px; }
+    }
+</style>
 
-    <div class="card bg-light">
+<div class="np-wrap">
+    <div class="np-hero">
+        <div>
+            <h5 class="np-hero-title"><i class="fas fa-box-open mr-2" style="color:#0b6fb8;"></i>Registrar nuevo producto</h5>
+            <p class="np-hero-sub">Complete la información principal, precios y configuración. Los campos marcados con * son obligatorios.</p>
+        </div>
+        <span class="np-badge"><i class="fas fa-shield-alt"></i> Catálogo de productos</span>
+    </div>
 
-        <div class="card-body">
-            <form id="product-form" action="" method="POST">
-                {% csrf_token %}
-                <div class="row pb-3">
-                    <div class="col-sm-12 col-md-12 col-lg-12">
-                        <div class="row">
-                            <div class="col-sm-4 col-md-4 col-lg-4 text-left">
-                                <label for="product_id" class="col-form-label">Nombre del Producto :</label>
-                            </div>
-                            <div class="col-sm-8 col-md-8 col-lg-8 pl-0 text-left">
-                                <input type="text" id="product_id" name="product" class="form-control" required>
-                            </div>
+    <form id="product-form" action="" method="POST" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="row">
+            <div class="col-lg-8">
+                <div class="np-card">
+                    <div class="np-card-h">
+                        <div class="np-card-h-icon"><i class="fas fa-info-circle"></i></div>
+                        <div>
+                            <h6>Información general</h6>
+                            <p>Datos básicos para identificar el producto.</p>
                         </div>
-
                     </div>
-
-                </div>
-
-                <div class="row pb-3">
-
-                    <div class="col-sm-8 col-md-8 col-lg-8">
-                        <div class="row pb-3">
-                            <div class="col-sm-6 col-md-6 col-lg-6 pr-0 text-left">
-                                <label for="code_id" class="col-form-label">Codigo del Producto :</label>
+                    <div class="np-card-b">
+                        <div class="form-row">
+                            <div class="form-group col-md-8">
+                                <label class="np-label" for="product_id">Nombre del producto <span class="req">*</span></label>
+                                <input type="text" id="product_id" name="product" class="form-control" required placeholder="Ej.: Taladro percutor 1/2&quot;">
                             </div>
-                            <div class="col-sm-4 col-md-4 col-lg-4 pl-0 text-left">
-                                <input type="text" id="code_id" name="code" class="form-control">
+                            <div class="form-group col-md-4">
+                                <label class="np-label" for="code_id">Código</label>
+                                <input type="text" id="code_id" name="code" class="form-control" placeholder="Código interno / SKU">
                             </div>
                         </div>
-
-                        <div class="row pb-3">
-                            <div class="col-sm-6 col-md-6 col-lg-6 text-left">
-                                <label for="stock_min_id" class="col-form-label">Stock Min :</label>
-                            </div>
-                            <div class="col-sm-4 col-md-4 col-lg-4 pl-0 text-left">
-                                <input type="text" id="stock_min_id" name="stock-min" class="form-control">
-                            </div>
-                        </div>
-                        <div class="row pb-4">
-                            <div class="col-sm-6 col-md-6 col-lg-6 text-left">
-                                <label for="stock_max_id" class="col-form-label">Stock Max :</label>
-                            </div>
-                            <div class="col-sm-4 col-md-4 col-lg-4 pl-0 text-left">
-                                <input type="text" id="stock_max_id" name="stock-max" class="form-control">
-                            </div>
-                        </div>
-                        <div class="row pb-3">
-                            <div class="col-sm-6 col-md-6 col-lg-6 text-left">
-                                <label for="product_type" class="col-form-label">Tipo :</label>
-                            </div>
-                            <div class="col-sm-4 col-md-4 col-lg-4 pl-0 text-left">
-                                <select class="form-control form-control-sm" id="product_type"
-                                        name="product_type"
-                                        required>
-                                    <option disabled selected value=""> Seleccione</option>
-                                    <option value="P"> Producto</option>
-                                    <option value="S"> Servicio</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="row pb-3">
-                            <div class="col-sm-6 col-md-6 col-lg-6 text-left">
-                                <label for="family_product_id" class="col-form-label">Familia :</label>
-                            </div>
-                            <div class="col-sm-4 col-md-4 col-lg-4 pl-0 text-left">
-                                <select class="form-control form-control-sm" id="family_product_id"
-                                        name="family-product" required>
-                                    <option disabled selected value=""> Seleccione</option>
+                        <div class="form-row">
+                            <div class="form-group col-md-4">
+                                <label class="np-label" for="family_product_id">Familia <span class="req">*</span></label>
+                                <select class="form-control" id="family_product_id" name="family-product" required>
+                                    <option disabled selected value="">Seleccione...</option>
                                     {% for family in families %}
                                         <option value="{{ family.id }}">{{ family.name }}</option>
                                     {% endfor %}
                                 </select>
                             </div>
-                        </div>
-                    </div>
-                    <div class="col-lg-4 d-flex justify-content-center align-self-center">
-                        <label class="open-edit-file border rounded-lg m-0 p-0 mt-0" style="cursor: pointer">
-                            <img id="blah" class="img-thumbnail" width="200px" height="200px"
-                                 src="{% static 'assets/empty_image.jpg' %}">
-                        </label>
-                    </div>
-
-                </div>
-
-                <div class="row pb-3">
-                    <div class="col-sm-8 col-md-8 col-lg-8">
-                        <div class="row">
-                            <div class="col-sm-6 col-md-6 col-lg-6 text-left">
-                                <label for="brand_new_id" class="col-form-label">Marca :</label>
-                            </div>
-
-                            <div class="col-sm-4 col-md-4 col-lg-4 pl-0 text-left">
-                                <select class="form-control form-control-sm" id="brand_new_id" name="brand-product"
-                                        required>
-                                    <option disabled selected value=""> Seleccione</option>
+                            <div class="form-group col-md-4">
+                                <label class="np-label" for="brand_new_id">Marca <span class="req">*</span></label>
+                                <select class="form-control" id="brand_new_id" name="brand-product" required>
+                                    <option disabled selected value="">Seleccione...</option>
                                     {% for brand in brands %}
                                         <option value="{{ brand.id }}">{{ brand.name }}</option>
                                     {% endfor %}
                                 </select>
                             </div>
+                            <div class="form-group col-md-4">
+                                <label class="np-label" for="product_type">Tipo</label>
+                                <select class="form-control" id="product_type" name="product_type">
+                                    <option disabled selected value="">Seleccione...</option>
+                                    <option value="P">Producto</option>
+                                    <option value="S">Servicio</option>
+                                </select>
+                            </div>
                         </div>
-                    </div>
-                    <div class="col-lg-4">
-                        <div class="form-group m-0 w-100">
-                            <div class="input-group w-100">
-                                <div class="custom-file w-100">
-                                    <input type="file" class="form-control"
-                                           id="exampleInputEditFile"
-                                           name="exampleInputFile"
-                                           onchange="readURL(this);">
-                                    <label class="custom-file-label" for="exampleInputEditFile">
-                                        Subir Imagen
-                                    </label>
-                                </div>
+                        <div class="form-row">
+                            <div class="form-group col-md-4 mb-md-0">
+                                <label class="np-label" for="stock_min_id">Stock mínimo</label>
+                                <input type="number" step="0.01" min="0" id="stock_min_id" name="stock-min" class="form-control" placeholder="0">
+                            </div>
+                            <div class="form-group col-md-4 mb-md-0">
+                                <label class="np-label" for="stock_max_id">Stock máximo</label>
+                                <input type="number" step="0.01" min="0" id="stock_max_id" name="stock-max" class="form-control" placeholder="0">
+                            </div>
+                            <div class="form-group col-md-4 mb-0 d-flex align-items-end">
+                                <label class="np-toggle w-100" for="is_serial_new">
+                                    <input type="checkbox" id="is_serial_new" name="is_serial" value="1">
+                                    <span>
+                                        <span class="np-toggle-title">Maneja series</span>
+                                        <span class="np-toggle-desc">Actívelo solo si cada unidad se controla por número de serie.</span>
+                                    </span>
+                                </label>
                             </div>
                         </div>
                     </div>
                 </div>
 
-
-                <div class="row pb-4 border-bottom">
-
-                    <div class="col-sm-12 col-md-12 col-lg-12">
-
-
-                        <div class="form-row pt-4">
-
-
-                            <div class="form-group col-4">
-                                <label for="id_unit">Tipo de Unidad</label>
-                                <select id="id_unit" name="unit" class="form-control form-control-sm">
-                                    <option disabled selected value=""> Seleccione</option>
+                <div class="np-card">
+                    <div class="np-card-h">
+                        <div class="np-card-h-icon"><i class="fas fa-tags"></i></div>
+                        <div>
+                            <h6>Unidad y precios</h6>
+                            <p>Configure la unidad de medida y los valores de venta/compra.</p>
+                        </div>
+                    </div>
+                    <div class="np-card-b">
+                        <div class="form-row">
+                            <div class="form-group col-md-4">
+                                <label class="np-label" for="id_unit">Tipo de unidad <span class="req">*</span></label>
+                                <select id="id_unit" name="unit" class="form-control" required>
+                                    <option disabled selected value="">Seleccione...</option>
                                     {% for unit in units %}
                                         <option value="{{ unit.id }}">{{ unit.description }}</option>
                                     {% endfor %}
                                 </select>
                             </div>
-                            <div class="col">
-                                <label for="id_quantity_minimum">Cantidad Minima del tipo de Unidad</label>
-                                <input type="text" id="id_quantity_minimum" name="quantity_minimum"
-                                       class="form-control form-control-sm decimal" required>
+                            <div class="form-group col-md-4">
+                                <label class="np-label" for="id_quantity_minimum">Cantidad mínima <span class="req">*</span></label>
+                                <input type="text" id="id_quantity_minimum" name="quantity_minimum" class="form-control decimal" required placeholder="1">
                             </div>
-                            <div class="col">
-                                <label for="id_price_sale">Precio</label>
-                                <input type="text" id="id_price_sale" name="price_sale"
-                                       class="form-control form-control-sm decimal" required>
+                            <div class="form-group col-md-4">
+                                <label class="np-label" for="id_price_sale">Precio de venta <span class="req">*</span></label>
+                                <input type="text" id="id_price_sale" name="price_sale" class="form-control decimal" required placeholder="0.00">
                             </div>
                         </div>
                         {% if perms.sales.change_producto %}
-                            <div class="form-row">
-                                <div class="form-group col-4">
-                                    <label for="id_p1">(%)Porcentaje</label>
-                                    <input type="number" id="id_p1" name="id_p1"
-                                           class="form-control form-control-sm text-right decimal">
-                                </div>
-                                <div class="col">
-                                    <label for="id_p2">(%)Porcentaje 2</label>
-                                    <input type="number" id="id_p2" name="id_p2"
-                                           class="form-control form-control-sm text-right decimal">
-                                </div>
-                                <div class="col">
-                                    <label for="id_p3">(%)Porcentaje 3</label>
-                                    <input type="number" id="id_p3" name="id_p3"
-                                           class="form-control form-control-sm text-right decimal">
-                                </div>
-                            </div>
-                        {% endif %}
+                        <div class="np-section-label">Márgenes / porcentajes</div>
                         <div class="form-row">
-                            <div class="col">
-                                <label for="id_pc">Precio de compra</label>
-                                <input type="text" id="id_price_purchase" name="id_price_purchase"
-                                       class="form-control form-control-sm text-right decimal" required>
+                            <div class="form-group col-md-4">
+                                <label class="np-label" for="id_p1">(%) Porcentaje 1</label>
+                                <input type="number" id="id_p1" name="id_p1" class="form-control text-right decimal" placeholder="0">
                             </div>
-                            <div class="col"></div>
-                            <div class="col"></div>
+                            <div class="form-group col-md-4">
+                                <label class="np-label" for="id_p2">(%) Porcentaje 2</label>
+                                <input type="number" id="id_p2" name="id_p2" class="form-control text-right decimal" placeholder="0">
+                            </div>
+                            <div class="form-group col-md-4">
+                                <label class="np-label" for="id_p3">(%) Porcentaje 3</label>
+                                <input type="number" id="id_p3" name="id_p3" class="form-control text-right decimal" placeholder="0">
+                            </div>
+                        </div>
+                        {% endif %}
+                        <div class="form-row mb-0">
+                            <div class="form-group col-md-4 mb-0">
+                                <label class="np-label" for="id_price_purchase">Precio de compra</label>
+                                <input type="text" id="id_price_purchase" name="id_price_purchase" class="form-control text-right decimal" placeholder="0.00">
+                                <div class="np-help">Se usará como costo base del producto.</div>
+                            </div>
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer border-0">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cerrar</button>
-                    <button type="submit" id="btn-product-save" class="btn btn-primary">Guardar</button>
-                </div>
+            </div>
 
-            </form>
+            <div class="col-lg-4">
+                <div class="np-card" style="height: calc(100% - 16px);">
+                    <div class="np-card-h">
+                        <div class="np-card-h-icon"><i class="fas fa-image"></i></div>
+                        <div>
+                            <h6>Imagen del producto</h6>
+                            <p>Opcional, ayuda a identificarlo rápido.</p>
+                        </div>
+                    </div>
+                    <div class="np-card-b">
+                        <div class="np-photo-box">
+                            <label for="exampleInputEditFile" style="cursor:pointer; margin:0;">
+                                <img id="blah" class="img-thumbnail" src="{% static 'assets/empty_image.jpg' %}" alt="Vista previa">
+                            </label>
+                            <div class="np-photo-name" id="np-photo-name">Sin imagen seleccionada</div>
+                            <label class="btn np-btn np-btn-light mt-3 mb-0" for="exampleInputEditFile" style="padding:8px 14px;">
+                                <i class="fas fa-upload mr-1"></i> Seleccionar imagen
+                            </label>
+                            <input type="file" class="d-none" id="exampleInputEditFile" name="exampleInputFile" accept="image/*" onchange="readURL(this);">
+                            <div class="np-help mt-3">Formatos recomendados: JPG o PNG. Se mostrará una vista previa antes de guardar.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
 
-
-    </div><!-- card-body -->
-
-
-</div><!-- card -->
-
+        <div class="np-card">
+            <div class="np-footer">
+                <button type="button" class="btn np-btn np-btn-light" data-dismiss="modal">
+                    <i class="fas fa-times mr-1"></i> Cancelar
+                </button>
+                <button type="submit" id="btn-product-save" class="btn np-btn np-btn-primary">
+                    <i class="fas fa-save mr-1"></i> Guardar producto
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
 
 <script type="text/javascript">
-
-    $('#family_product_id').select2({
-        theme: 'bootstrap4',
-    });
-
-    $('#brand_id').select2({
-        theme: 'bootstrap4',
-    });
-
-    $('#id_unit').select2({
-        theme: 'bootstrap4',
-    });
+    $('#family_product_id').select2({ theme: 'bootstrap4', width: '100%', placeholder: 'Seleccione...' });
+    $('#brand_new_id').select2({ theme: 'bootstrap4', width: '100%', placeholder: 'Seleccione...' });
+    $('#id_unit').select2({ theme: 'bootstrap4', width: '100%', placeholder: 'Seleccione...' });
 
     function readURL(input) {
-        let url = input.value;
-        let ext = url.substring(url.lastIndexOf('.') + 1).toLowerCase();
+        var url = input.value;
+        var ext = url.substring(url.lastIndexOf('.') + 1).toLowerCase();
         if (input.files && input.files[0] && (ext == "gif" || ext == "png" || ext == "jpeg" || ext == "jpg")) {
-            let reader = new FileReader();
-
-            reader.onload = function (e) {
-                $('#blah').attr('src', e.target.result);
-            }
+            var reader = new FileReader();
+            reader.onload = function (e) { $('#blah').attr('src', e.target.result); };
             reader.readAsDataURL(input.files[0]);
+            $('#np-photo-name').text(input.files[0].name);
         } else {
-            $('#blah').attr('src', '{% static 'assets/empty_image.jpg' %}');
+            $('#blah').attr('src', '{% static "assets/empty_image.jpg" %}');
+            $('#np-photo-name').text('Sin imagen seleccionada');
         }
     }
 
     $('#product-form').submit(function (event) {
-
         event.preventDefault();
-
-        let data = new FormData($('#product-form').get(0));
-
-        $("#btn-product-save").attr("disabled", "true");
-
+        var data = new FormData($('#product-form').get(0));
+        if (!$('#is_serial_new').is(':checked')) {
+            // ensure explicit false is sent when unchecked (backend also defaults false, but be clear)
+            data.set('is_serial', '0');
+        } else {
+            data.set('is_serial', '1');
+        }
+        var $btn = $("#btn-product-save");
+        $btn.prop("disabled", true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Guardando...');
         $.ajax({
             url: '/sales/save_product_detail/',
             type: "POST",
@@ -240,22 +286,23 @@
             cache: false,
             processData: false,
             contentType: false,
-            success: function (response, textStatus, xhr) {
-                if (xhr.status === 200) {
-                    {#$('#product-detail-grid').html(response.grid);#}
-                    toastr.success(response['message'], '¡Bien hecho!');
-                }
+            success: function (response) {
+                toastr.success(response['message'] || 'Producto guardado correctamente.', 'Bien hecho');
+                $('#modal-new-product').modal('hide');
+                $('#product-form')[0].reset();
+                $('#blah').attr('src', '{% static "assets/empty_image.jpg" %}');
+                $('#np-photo-name').text('Sin imagen seleccionada');
+                $('#family_product_id').val(null).trigger('change');
+                $('#brand_new_id').val(null).trigger('change');
+                $('#id_unit').val(null).trigger('change');
             },
-            error: function (jqXhr, textStatus, xhr) {
-                if (jqXhr.status === 500) {
-                    toastr.error(jqXhr.responseJSON.error, '¡Inconcebible!');
-                }
+            error: function (jqXhr) {
+                var msg = (jqXhr.responseJSON && (jqXhr.responseJSON.error || jqXhr.responseJSON.message)) || 'No se pudo guardar el producto.';
+                toastr.error(msg, 'Error');
+            },
+            complete: function () {
+                $btn.prop("disabled", false).html('<i class="fas fa-save mr-1"></i> Guardar producto');
             }
         });
-        $('#modal-new-product').modal('hide');
-        $("#btn-product-save").removeAttr("disabled", "false");
-
     });
-
-
 </script>

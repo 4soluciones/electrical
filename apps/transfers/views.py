@@ -399,6 +399,75 @@ def api_serials(request):
 
 
 @login_required
+def api_serial_lookup(request):
+    """Busca series disponibles en el origen y devuelve la serie + su producto."""
+    origin_id = request.GET.get('origin_store')
+    destination_id = request.GET.get('destination_store')
+    term = (request.GET.get('term') or '').strip()
+    exact = request.GET.get('exact') in ('1', 'true', 'True')
+    if not term:
+        return JsonResponse({'results': []})
+    try:
+        origin = SubsidiaryStore.objects.get(pk=int(origin_id))
+    except (TypeError, ValueError, SubsidiaryStore.DoesNotExist):
+        return JsonResponse({'results': []}, status=400)
+
+    destination = None
+    if destination_id:
+        try:
+            destination = SubsidiaryStore.objects.get(pk=int(destination_id))
+        except (TypeError, ValueError, SubsidiaryStore.DoesNotExist):
+            destination = None
+
+    qs = ProductSerial.objects.filter(
+        product_store__subsidiary_store=origin,
+        status='C',
+    ).select_related('product_store__product', 'product_store')
+    if exact:
+        qs = qs.filter(serial_number__iexact=term)
+    else:
+        qs = qs.filter(serial_number__icontains=term)
+    qs = qs.order_by('serial_number')[:12]
+
+    serial_rows = list(qs)
+    destination_stock = {}
+    if destination is not None and serial_rows:
+        product_ids = [s.product_store.product_id for s in serial_rows]
+        destination_stock = {
+            row.product_id: row.stock
+            for row in ProductStore.objects.filter(
+                subsidiary_store=destination, product_id__in=product_ids)
+        }
+
+    results = []
+    for serial_obj in serial_rows:
+        product_store = serial_obj.product_store
+        product = product_store.product
+        unit = get_product_unit(product)
+        serials_count = ProductSerial.objects.filter(
+            product_store=product_store, status='C').count()
+        results.append({
+            'serial': {
+                'id': serial_obj.id,
+                'number': serial_obj.serial_number or '',
+            },
+            'product': {
+                'id': product.id,
+                'name': product.name,
+                'code': product.code or '',
+                'barcode': product.barcode or '',
+                'stock': str(product_store.stock),
+                'dest_stock': str(destination_stock.get(product.id, 0)),
+                'unit': unit.name if unit else '',
+                'is_serial': bool(product.is_serial),
+                'serials_count': serials_count,
+                'price': str(get_price_for_store(product_store)),
+            },
+        })
+    return JsonResponse({'results': results})
+
+
+@login_required
 def api_next_number(request):
     serie = (request.GET.get('serie') or 'TR01').strip().upper()[:10] or 'TR01'
     return JsonResponse({

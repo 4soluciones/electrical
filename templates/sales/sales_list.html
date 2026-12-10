@@ -18,25 +18,105 @@
     <input type="hidden" class="form-control form-control-sm type" id="id_order_sale_quotation" value="">
     <input type="hidden" class="form-control form-control-sm type" id="id_order_sale_quotation_correlative" value="">
 
-    <div class="card-group m-2 bg-light" style="display: flex;">
-        <div class="card p-0" style="flex: 0 0 46%;">
-            <div id="product_list_sales" class="roboto-condensed-regular">
-                <strong class="m-0 p-0 vh-100 row justify-content-center align-items-center">Atencion! Ingrese un texto
-                    para comenzar la búsqueda...</strong>
+    <style>
+        .sales-module { padding: 8px; }
+        .sales-layout { display:flex; gap:12px; align-items:stretch; }
+        .sales-left, .sales-right { background:#fff; border:1px solid #dbe6ef; border-radius:14px; box-shadow:0 6px 18px rgba(22,50,74,.05); min-width:0; }
+        .sales-left { flex: 0 0 46%; display:flex; flex-direction:column; overflow:hidden; }
+        .sales-right { flex: 0 0 calc(54% - 12px); overflow:hidden; }
+        .sales-left-head { padding:12px 16px; border-bottom:1px solid #e6eef5; background:linear-gradient(180deg,#fbfdff 0%,#f5f9fc 100%); display:flex; align-items:center; justify-content:space-between; gap:10px; }
+        .sales-left-title { margin:0; font-weight:800; color:#16324a; font-size:.95rem; }
+        .sales-left-sub { margin:2px 0 0; font-size:.76rem; color:#6b8298; }
+        .sales-loader { display:none; padding:26px 16px; border-bottom:1px solid #eaf1f6; background:linear-gradient(180deg,#fbfdff 0%,#f4f9fd 100%); }
+        .sales-loader.is-visible { display:block; }
+        .sales-loader-inner { display:flex; align-items:center; gap:14px; }
+        .sales-spinner { width:40px; height:40px; border-radius:50%; border:3px solid #d7e7f4; border-top-color:#0b6fb8; border-right-color:#3aa0e8; animation:salesSpin .8s linear infinite; flex:0 0 40px; }
+        .sales-loader-title { margin:0; font-weight:800; color:#16324a; font-size:.95rem; }
+        .sales-loader-text { margin:2px 0 0; color:#5f7386; font-size:.82rem; }
+        .sales-loader-bar { margin-top:12px; height:6px; background:#e6eef5; border-radius:999px; overflow:hidden; position:relative; }
+        .sales-loader-bar span { position:absolute; left:-35%; width:35%; top:0; bottom:0; background:linear-gradient(90deg, rgba(11,111,184,0), #0b6fb8, rgba(58,160,232,.2)); border-radius:999px; animation:salesBar 1.1s ease-in-out infinite; }
+        @keyframes salesSpin { to { transform:rotate(360deg);} }
+        @keyframes salesBar { 0%{left:-35%;} 100%{left:100%;} }
+        .sales-empty { padding:40px 20px; text-align:center; color:#6b8298; min-height:260px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; }
+        .sales-empty-icon { width:58px; height:58px; border-radius:16px; background:#edf5fb; color:#5b93bf; display:flex; align-items:center; justify-content:center; font-size:1.3rem; margin-bottom:6px; }
+        .sales-empty h6 { margin:0; font-weight:800; color:#16324a; }
+        .sales-empty p { margin:0; font-size:.86rem; max-width:340px; }
+        .sales-search-input { background-color:#eaf7ec !important; border-radius:10px !important; min-height:42px; }
+        .sales-search-wrap { position:relative; }
+        .sales-search-hint { position:absolute; right:10px; top:50%; transform:translateY(-50%); font-size:.68rem; color:#5f7f6a; background:#dff1e2; border:1px solid #cbe3cf; padding:3px 8px; border-radius:999px; pointer-events:none; }
+        /* Product stock highlight (user's store) */
+        #product_list_sales table.table-stock-headquarters tbody tr.my-subsidiary.is-my-store > td { background:#eaf6ef !important; color:#1f5c43 !important; }
+        #product_list_sales table.table-stock-headquarters tbody tr.my-subsidiary.is-my-store > td.store-name-cell { font-weight:800; border-left:4px solid #2f9e6f; }
+        #product_list_sales table.table-stock-headquarters tbody tr.my-subsidiary.is-my-store td.item-stock { background:#dff3e8 !important; color:#1f5c43 !important; box-shadow:inset 0 0 0 1px #bfe3ce; }
+        #product_list_sales table.table-stock-headquarters tbody tr.my-subsidiary.is-my-store td.item-stock .btn-stock { color:#1f5c43 !important; font-weight:800; }
+        #product_list_sales table.table-stock-headquarters tbody tr.is-other-store > td { background:#fafcfd; color:#6b8298; }
+        #product_list_sales .store-pin { color:#2f9e6f; margin-right:6px; }
+        /* store badge removed: row shading is enough */
+        #product_list_sales .table-stock-headquarters { border-collapse:separate; border-spacing:0; }
+        #product_list_sales .table-stock-headquarters tbody tr td { transition:background-color .15s ease; }
+        @media (max-width: 1199px) { .sales-layout { flex-direction:column; } .sales-left, .sales-right { flex: 0 0 auto; width:100%; } }
+        @media (max-width: 767px) {
+            .sales-module { padding:4px; }
+            .sales-left-head { padding:12px; }
+            .sales-right .card-body { padding:10px !important; }
+            .sales-right .col-sm-7, .sales-right .col-sm-5, .sales-right .col-sm-9, .sales-right .col-sm-3,
+            .sales-right .col-md-1, .sales-right .col-md-2, .sales-right .col-md-4, .sales-right .col-md-5, .sales-right .col-md-7,
+            .sales-right .col-sm-6 { padding-left:8px !important; padding-right:8px !important; }
+            .sales-right .row.mt-0.ml-0.mr-2 { margin-left:0 !important; margin-right:0 !important; }
+            .sales-right .btn { width:100%; margin-bottom:6px; }
+            .sales-right .save-order .btn { margin-bottom:6px; }
+            #product_list_sales .table-responsive { height: 55vh !important; max-height:55vh; }
+            #product-data-grid { min-width: 620px; }
+            .sales-right .table-responsive { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+        }
+        @media (max-width: 575px) { .sales-search-hint { display:none; } .sales-right h4 { font-size: 22px !important; } }
+    </style>
+
+    {% if error != "" %}
+        <div class="alert alert-danger" role="alert">
+            <h4 class="alert-heading">Inconcebible!</h4>
+            <p>{{ error }}</p>
+            <hr>
+        </div>
+    {% endif %}
+
+    <input type="hidden" class="form-control form-control-sm type" id="id_order_sale_quotation" value="">
+    <input type="hidden" class="form-control form-control-sm type" id="id_order_sale_quotation_correlative" value="">
+
+    <div class="sales-module roboto-condensed-regular">
+        <div class="sales-layout">
+            <div class="sales-left">
+                <div class="sales-left-head">
+                    <div>
+                        <h6 class="sales-left-title"><i class="fas fa-boxes mr-2" style="color:#0b6fb8;"></i>Productos</h6>
+                        <p class="sales-left-sub">Busque por producto, código de barras o serie.</p>
+                    </div>
+                    <span class="badge badge-light" style="border:1px solid #dbe6ef;color:#5f7386;font-weight:700;padding:7px 10px;border-radius:999px;">Catálogo</span>
+                </div>
+                <div class="sales-loader" id="loader-product" aria-live="polite">
+                    <div class="sales-loader-inner">
+                        <div class="sales-spinner" aria-hidden="true"></div>
+                        <div>
+                            <p class="sales-loader-title">Buscando productos</p>
+                            <p class="sales-loader-text">Estamos consultando el catálogo, espere un momento...</p>
+                        </div>
+                    </div>
+                    <div class="sales-loader-bar"><span></span></div>
+                </div>
+                <div id="product_list_sales">
+                    <div class="sales-empty">
+                        <div class="sales-empty-icon"><i class="fas fa-search"></i></div>
+                        <h6>Busque un producto</h6>
+                        <p>Ingrese un texto y presione <strong>Enter</strong> para comenzar la búsqueda.</p>
+                    </div>
+                </div>
             </div>
-            <div class="loader-container col-auto" id="loader-product" style="display: none">
-                <div class="loader"></div>
+
+            <div class="sales-right" id="tab-two">
+                {% include "sales/sales_grid_tab1.html" %}
             </div>
         </div>
-
-        <div class="card p-0" style="flex: 0 0 54%;" id="tab-two">
-            {% include "sales/sales_grid_tab1.html" %}
-        </div>
-
-
     </div>
-
-
 
     <!-- card-group -->
     <!-- Modal -->
@@ -1628,11 +1708,11 @@
             let _search = $(this).val();
             $('#product_list_sales').empty();
             if (_search === '0') {
-                $('div#loader-product').css('display', 'none');
+                $('#loader-product').removeClass('is-visible').css('display', 'none');
                 $('#product_list_sales').text('Listado de productos')
                 return false
             } else {
-                $('div#loader-product').css('display', '');
+                $('#loader-product').addClass('is-visible').css('display', 'block');
                 $.ajax({
                     url: '/sales/get_product_sales_grid/',
                     async: true,
@@ -1641,7 +1721,7 @@
                     data: {'pk': _search},
                     success: function (response) {
                         $('#product_list_sales').html(response.grid).slideDown();
-                        $('div#loader-product').css('display', 'none');
+                        $('#loader-product').removeClass('is-visible').css('display', 'none');
                     },
                 });
             }
@@ -1698,7 +1778,7 @@
 
         function getProductsByType($value, $type) {
 
-            $('div#loader-product').css('display', '');
+            $('#loader-product').addClass('is-visible').css('display', 'block');
             $.ajax({
                 url: '/sales/get_product_sales_grid_new/',
                 async: true,
@@ -1715,7 +1795,7 @@
                         //toastr.success(response.message, '¡Bien hecho!');
                         product_dict = response.product_set
                         $('#product_list_sales').html(response.grid).slideDown();
-                        $('div#loader-product').css('display', 'none');
+                        $('#loader-product').removeClass('is-visible').css('display', 'none');
                     }
                 },
                 error: function (jqXhr, textStatus, xhr) {

@@ -1,64 +1,71 @@
-{% extends 'home.html' %}
+﻿{% extends 'home.html' %}
 {% load static %}
 
-{% block title %}Nuevo traspaso entre almacenes de sede{% endblock title %}
+{% block title %}Nuevo traspaso entre almacenes{% endblock title %}
 
 {% block body %}
     {% include 'transfers/_styles.html' %}
     <div class="tr-page">
         <div class="tr-head">
             <div class="tr-head-main">
-                <div class="tr-kicker">Logistica / Nuevo traspaso</div>
-                <h1 class="tr-title">Nuevo traspaso entre almacenes de sede</h1>
-                <p class="tr-lead">Elija origen y destino, revise el stock y, si el producto tiene serie,
-                    seleccione cada numero. Esas series quedan visibles en esta lista y en el detalle.</p>
+                <div class="tr-kicker">Logística <span class="tr-kicker-dot"></span> Operaciones</div>
+                <h1 class="tr-title">Nuevo traspaso entre almacenes</h1>
+                <p class="tr-lead">Registre el movimiento de mercadería entre sedes o almacenes. Busque productos por nombre/código o capture series con lector para agregarlas al instante.</p>
             </div>
             <div class="tr-head-actions tr-no-print">
-                <a href="{% url 'transfers:transfer_list' %}" class="btn btn-outline-secondary">
+                <a href="{% url 'transfers:transfer_list' %}" class="btn tr-btn-soft">
                     <i class="fas fa-arrow-left mr-1"></i> Volver
                 </a>
-                <button type="button" class="btn btn-outline-primary tr-submit" data-confirm="0">
-                    <i class="fas fa-save mr-1"></i> Guardar borrador
+                <button type="button" class="btn btn-outline-primary tr-submit" data-confirm="0" style="border-radius:8px;font-weight:600;">
+                    <i class="far fa-save mr-1"></i> Guardar borrador
                 </button>
-                <button type="button" class="btn btn-primary tr-submit" data-confirm="1">
-                    <i class="fas fa-check mr-1"></i> Guardar y confirmar
+                <button type="button" class="btn tr-btn-primary tr-submit" data-confirm="1">
+                    <i class="fas fa-check-circle mr-1"></i> Guardar y confirmar
                 </button>
             </div>
         </div>
 
-        <div id="form-errors" class="alert alert-danger d-none" role="alert">
-            <div class="font-weight-bold mb-1"><i class="fas fa-exclamation-triangle mr-1"></i> Revise la informacion</div>
+        <div id="form-errors" class="alert alert-danger d-none" role="alert" style="border-radius:10px;border:1px solid #f2caca;">
+            <div class="font-weight-bold mb-1"><i class="fas fa-exclamation-circle mr-1"></i> Revise la información</div>
             <ul class="mb-0 pl-3" id="form-errors-list"></ul>
         </div>
 
         <form id="transfer-form" action="{% url 'transfers:transfer_create' %}" method="post"
               data-products-url="{% url 'transfers:api_products' %}"
               data-serials-url="{% url 'transfers:api_serials' %}"
+              data-serial-lookup-url="{% url 'transfers:api_serial_lookup' %}"
               data-next-url="{% url 'transfers:api_next_number' %}">
             {% csrf_token %}
 
             <div class="card tr-card mb-4">
-                <div class="card-header"><i class="fas fa-file-alt mr-2"></i>Datos del traspaso</div>
+                <div class="card-header">
+                    <i class="far fa-file-alt mr-2"></i>Datos del traspaso
+                    <span class="tr-header-sub">Defina la fecha, almacenes y una referencia para identificar el movimiento.</span>
+                </div>
                 <div class="card-body">
                     <div class="form-row">
                         <div class="col-md-2 mb-3">
                             <label class="tr-label">Fecha</label>
-                            <input type="date" id="transfer-date" class="form-control" value="{{ today }}">
+                            <div class="tr-input-icon">
+                                <i class="far fa-calendar-alt tr-input-icon-ico"></i>
+                                <input type="date" id="transfer-date" class="form-control" value="{{ today }}">
+                            </div>
                         </div>
                         <div class="col-md-2 mb-3">
                             <label class="tr-label">Serie</label>
                             <input type="text" id="transfer-serie" class="form-control text-uppercase"
-                                   value="{{ default_serie }}" maxlength="10">
+                                   value="{{ default_serie }}" maxlength="10" style="font-weight:700;letter-spacing:.03em;">
                         </div>
                         <div class="col-md-2 mb-3">
                             <label class="tr-label">Correlativo</label>
-                            <input type="text" id="transfer-number" class="form-control bg-light"
-                                   value="{{ default_serie }}-{{ next_number|stringformat:'08d' }}" readonly>
+                            <input type="text" id="transfer-number" class="form-control"
+                                   value="{{ default_serie }}-{{ next_number|stringformat:'08d' }}" readonly
+                                   style="background:#f6f9fc;color:#486581;font-weight:700;font-family:Consolas,'Courier New',monospace;">
                         </div>
                         <div class="col-md-3 mb-3">
-                            <label class="tr-label">Almacen origen <span class="text-danger">*</span></label>
+                            <label class="tr-label">Almacén origen <span class="text-danger">*</span></label>
                             <select id="origin-store" class="form-control">
-                                <option value="">Seleccione...</option>
+                                <option value="">Seleccione un almacén...</option>
                                 {% for store in stores %}
                                     <option value="{{ store.id }}"
                                             {% if default_origin and store.id == default_origin.id %}selected{% endif %}>
@@ -69,9 +76,9 @@
                             </select>
                         </div>
                         <div class="col-md-3 mb-3">
-                            <label class="tr-label">Almacen destino <span class="text-danger">*</span></label>
+                            <label class="tr-label">Almacén destino <span class="text-danger">*</span></label>
                             <select id="destination-store" class="form-control">
-                                <option value="">Seleccione...</option>
+                                <option value="">Seleccione un almacén...</option>
                                 {% for store in stores %}
                                     <option value="{{ store.id }}"
                                             {% if default_destination and store.id == default_destination.id %}selected{% endif %}>
@@ -81,56 +88,97 @@
                                 {% endfor %}
                             </select>
                         </div>
-                        <div class="col-12 mb-1">
-                            <label class="tr-label">Observacion / referencia</label>
+                        <div class="col-12">
+                            <label class="tr-label">Observación / referencia</label>
                             <textarea id="transfer-observation" class="form-control" rows="2"
-                                      placeholder="Motivo del traslado, guia de remision, responsable del envio..."></textarea>
+                                      placeholder="Ej.: Guía de remisión, motivo del traslado, responsable del envío..."></textarea>
                         </div>
                     </div>
                 </div>
             </div>
 
             <div class="card tr-card mb-4">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <span><i class="fas fa-boxes mr-2"></i>Productos a trasladar</span>
-                    <span class="tr-mini-badge" id="items-counter">0 producto(s)</span>
+                <div class="card-header d-flex justify-content-between align-items-center flex-wrap" style="gap:.5rem;">
+                    <div>
+                        <i class="fas fa-boxes mr-2"></i>Productos a trasladar
+                        <span class="tr-header-sub">Agregue productos por nombre/código o capture series una por una.</span>
+                    </div>
+                    <span class="tr-mini-badge brand" id="items-counter"><i class="fas fa-cube"></i> 0 producto(s)</span>
                 </div>
                 <div class="card-body">
-                    <div class="form-row mb-3">
-                        <div class="col-lg-8">
-                            <label class="tr-label">Buscar producto en el almacen de origen</label>
-                            <div class="tr-search-wrap">
-                                <div class="input-group">
-                                    <div class="input-group-prepend">
-                                        <span class="input-group-text bg-white"><i class="fas fa-search text-muted"></i></span>
-                                    </div>
-                                    <input type="text" id="product-search" class="form-control"
-                                           autocomplete="off"
-                                           placeholder="Escriba nombre, codigo o codigo de barras...">
+                    <div class="tr-search-panel mb-3">
+                        <div class="d-flex justify-content-between align-items-start flex-wrap" style="gap:.75rem;">
+                            <div>
+                                <label class="tr-label mb-2">Método de búsqueda</label>
+                                <div class="tr-mode-switch" id="search-mode-switch">
+                                    <button type="button" class="tr-mode-btn active" data-mode="product">
+                                        <i class="fas fa-search"></i> Por producto
+                                    </button>
+                                    <button type="button" class="tr-mode-btn" data-mode="serial">
+                                        <i class="fas fa-barcode"></i> Por serie
+                                        <span class="tr-mode-pill">ENTER</span>
+                                    </button>
                                 </div>
-                                <div class="tr-search-results" id="product-results"></div>
+                            </div>
+                            <div class="text-muted small" style="max-width:340px;line-height:1.5;padding-top:.25rem;">
+                                <i class="fas fa-info-circle mr-1" style="color:#7da7ca;"></i>
+                                El stock se valida al confirmar. Para productos con serie, cada unidad requiere su serie.
                             </div>
                         </div>
-                        <div class="col-lg-4">
-                            <label class="tr-label">Stock del almacen</label>
-                            <div class="alert alert-light border mb-0 py-2 small">
-                                <i class="fas fa-info-circle text-primary mr-1"></i>
-                                Solo se muestran productos con stock disponible. El stock se valida
-                                nuevamente al confirmar.
+
+                        <div id="mode-product-panel">
+                            <label class="tr-label">Buscar en el almacén de origen</label>
+                            <div class="tr-input-icon">
+                                <i class="fas fa-search tr-input-icon-ico"></i>
+                                <input type="text" id="product-search" class="form-control"
+                                       autocomplete="off"
+                                       placeholder="Escriba nombre, código o código de barras...">
                             </div>
+                            <div class="tr-hint">
+                                <i class="fas fa-lightbulb"></i>
+                                <span>Seleccione un producto de la lista para agregarlo. Se mostrarán solo productos con stock disponible en el origen.</span>
+                            </div>
+                        </div>
+
+                        <div id="mode-serial-panel" class="d-none">
+                            <label class="tr-label">Capturar número de serie</label>
+                            <div class="input-group">
+                                <div class="input-group-prepend">
+                                    <span class="input-group-text bg-white" style="border-radius:8px 0 0 8px;border-color:#cfdae5;">
+                                        <i class="fas fa-barcode" style="color:#5b8db5;"></i>
+                                    </span>
+                                </div>
+                                <input type="text" id="serial-search" class="form-control"
+                                       autocomplete="off"
+                                       placeholder="Escanee o escriba la serie y presione Enter..."
+                                       style="border-left:0;">
+                                <div class="input-group-append">
+                                    <button type="button" class="btn tr-btn-primary" id="serial-search-btn" style="border-radius:0 8px 8px 0;">
+                                        <i class="fas fa-plus mr-1"></i> Agregar
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="tr-hint">
+                                <i class="fas fa-lightbulb"></i>
+                                <span>Presione <span class="tr-kbd">Enter</span> para agregar la serie. Si la serie pertenece a un producto ya agregado, se sumará <b>+1</b> a la cantidad y se añadirá la serie automáticamente.</span>
+                            </div>
+                            <div id="serial-feedback" class="mt-2" style="min-height:1px;"></div>
+                        </div>
+
+                        <div class="tr-search-wrap mt-2">
+                            <div class="tr-search-results" id="product-results"></div>
                         </div>
                     </div>
-
-                    <div class="table-responsive">
+﻿                    <div class="table-responsive tr-table-wrap">
                         <table class="table tr-table mb-0">
                             <thead>
                             <tr>
-                                <th style="width:40px;">#</th>
-                                <th>Producto</th>
-                                <th class="text-right">Stock origen</th>
-                                <th class="text-right">Stock destino</th>
+                                <th style="width:56px;" class="text-center">#</th>
+                                <th>Producto / series</th>
+                                <th class="text-right" style="width:140px;">Stock origen</th>
+                                <th class="text-right" style="width:140px;">Stock destino</th>
                                 <th style="width:130px;">Cantidad</th>
-                                <th class="text-right" style="width:110px;">Acciones</th>
+                                <th class="text-right" style="width:120px;">Acciones</th>
                             </tr>
                             </thead>
                             <tbody id="items-body"></tbody>
@@ -138,9 +186,24 @@
                     </div>
 
                     <div id="items-empty" class="tr-empty mt-3">
-                        <i class="fas fa-box-open d-block"></i>
-                        <h6 class="mb-1">Aun no hay productos</h6>
-                        <p class="mb-0">Busque un producto del almacen de origen y agreguelo a la lista.</p>
+                        <div class="tr-empty-icon"><i class="fas fa-dolly-flatbed"></i></div>
+                        <h6>No hay productos agregados</h6>
+                        <p class="mb-0">Use la búsqueda por producto o por serie para comenzar a armar el traspaso.</p>
+                    </div>
+
+                    <div class="tr-summary-bar" id="items-summary">
+                        <div class="tr-total-chip">
+                            <small>Productos</small>
+                            <strong id="summary-products">0</strong>
+                        </div>
+                        <div class="tr-total-chip">
+                            <small>Unidades totales</small>
+                            <strong id="summary-units">0.00</strong>
+                        </div>
+                        <div class="tr-total-chip accent">
+                            <small>Series capturadas</small>
+                            <strong id="summary-serials">0</strong>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -149,10 +212,12 @@
 
     <div class="modal fade" id="serialsModal" tabindex="-1" role="dialog" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-scrollable" role="document">
-            <div class="modal-content">
-                <div class="modal-header">
+            <div class="modal-content" style="border-radius:14px;border:1px solid #dbe6ef;overflow:hidden;">
+                <div class="modal-header" style="background:#f7fafc;border-bottom:1px solid #e3ebf2;">
                     <div>
-                        <h5 class="modal-title mb-0"><i class="fas fa-barcode mr-2 text-primary"></i>Seleccionar series</h5>
+                        <h5 class="modal-title mb-0" style="color:#16324a;font-weight:800;font-size:1.05rem;">
+                            <i class="fas fa-barcode mr-2" style="color:#0b6fb8;"></i>Seleccionar series
+                        </h5>
                         <small class="text-muted" id="serials-product"></small>
                     </div>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar">
@@ -160,19 +225,22 @@
                     </button>
                 </div>
                 <div class="modal-body">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="tr-mini-badge" id="serials-counter">0 seleccionadas</span>
-                        <small class="text-muted">Solo se listan series disponibles en el almacen de origen.</small>
+                    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap" style="gap:.5rem;">
+                        <span class="tr-mini-badge brand" id="serials-counter">0 seleccionadas</span>
+                        <small class="text-muted"><i class="fas fa-info-circle mr-1"></i>Solo se listan series disponibles en el almacén de origen.</small>
                     </div>
-                    <input type="text" id="serials-search" class="form-control form-control-sm mb-3"
-                           placeholder="Filtrar por numero de serie...">
+                    <div class="tr-input-icon mb-3">
+                        <i class="fas fa-filter tr-input-icon-ico"></i>
+                        <input type="text" id="serials-search" class="form-control"
+                               placeholder="Filtrar por número de serie...">
+                    </div>
                     <div class="tr-serial-list" id="serials-list"></div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary btn-sm" id="serials-clear">
-                        <i class="fas fa-eraser mr-1"></i> Limpiar seleccion
+                <div class="modal-footer" style="background:#fbfcfe;border-top:1px solid #e9eff5;">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="serials-clear" style="border-radius:8px;">
+                        <i class="fas fa-eraser mr-1"></i> Limpiar selección
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" data-dismiss="modal">
+                    <button type="button" class="btn tr-btn-primary btn-sm" data-dismiss="modal">
                         <i class="fas fa-check mr-1"></i> Listo
                     </button>
                 </div>
@@ -193,6 +261,9 @@
             var observationInput = document.getElementById('transfer-observation');
             var searchInput = document.getElementById('product-search');
             var resultsBox = document.getElementById('product-results');
+            var serialSearchInput = document.getElementById('serial-search');
+            var serialSearchBtn = document.getElementById('serial-search-btn');
+            var serialFeedback = document.getElementById('serial-feedback');
             var itemsBody = document.getElementById('items-body');
             var itemsEmpty = document.getElementById('items-empty');
             var itemsCounter = document.getElementById('items-counter');
@@ -204,6 +275,7 @@
             var searchTimer = null;
             var serialModalIndex = -1;
             var availableSerials = [];
+            var searchMode = 'product';
 
             function money(value) {
                 var number = parseFloat(value || 0);
@@ -238,14 +310,14 @@
 
             function showErrors(errors) {
                 errorsList.innerHTML = '';
-                (errors || ['Ocurrio un error inesperado.']).forEach(function (error) {
+                (errors || ['Ocurrió un error inesperado.']).forEach(function (error) {
                     var li = document.createElement('li');
                     li.textContent = error;
                     errorsList.appendChild(li);
                 });
                 errorsBox.classList.remove('d-none');
                 errorsBox.scrollIntoView({behavior: 'smooth', block: 'center'});
-                notify('error', (errors && errors[0]) || 'Revise la informacion.');
+                notify('error', (errors && errors[0]) || 'Revise la información.');
             }
 
             function findItem(productId) {
@@ -256,49 +328,79 @@
                 return item.serials.some(function (serial) { return serial.id === serialId; });
             }
 
+            function setSearchMode(mode) {
+                searchMode = mode;
+                document.querySelectorAll('.tr-mode-btn[data-mode]').forEach(function (btn) {
+                    btn.classList.toggle('active', btn.getAttribute('data-mode') === mode);
+                });
+                document.getElementById('mode-product-panel').classList.toggle('d-none', mode !== 'product');
+                document.getElementById('mode-serial-panel').classList.toggle('d-none', mode !== 'serial');
+                hideResults();
+                if (mode === 'serial') {
+                    serialSearchInput.focus();
+                } else {
+                    searchInput.focus();
+                }
+            }
+
+            function isSerialProduct(item) {
+                return item && item.is_serial === true;
+            }
+
             function serialCell(item) {
-                if (!item.is_serial) {
+                if (!isSerialProduct(item)) {
                     return '';
                 }
-                var html = '<div class="small text-muted mb-1">' + item.serials.length +
-                    ' de ' + Math.trunc(item.quantity) + ' serie(s)</div>';
+                var qty = Math.max(0, Math.trunc(parseFloat(item.quantity) || 0));
+                var ok = item.serials.length === qty && qty > 0;
+                var status = ok
+                    ? '<span class="tr-serial-ok"><i class="fas fa-check-circle"></i> Completo</span>'
+                    : '<span class="tr-serial-missing"><i class="fas fa-exclamation-circle"></i> Seleccione ' + qty + ' serie(s)</span>';
+                var html = '<div class="d-flex align-items-center flex-wrap" style="gap:.35rem;margin-bottom:.25rem;">' +
+                    '<span class="tr-mini-badge">' + item.serials.length + ' / ' + qty + '</span>' + status + '</div>';
                 if (!item.serials.length) {
-                    return html + '<span class="tr-serial-missing">Seleccione las series</span>';
+                    return html;
                 }
-                html += '<div class="tr-serial-chips" style="margin-top:0;">';
+                html += '<div class="tr-serial-chips">';
                 item.serials.forEach(function (serial) {
                     html += '<span class="tr-serial-chip">' + escapeHtml(serial.number) + '</span>';
                 });
                 return html + '</div>';
             }
-
-            function render() {
+﻿            function render() {
                 itemsBody.innerHTML = '';
                 itemsEmpty.style.display = items.length ? 'none' : 'block';
                 items.forEach(function (item, index) {
                     var tr = document.createElement('tr');
                     tr.setAttribute('data-row', index);
+                    var stockClass = (parseFloat(item.quantity) > parseFloat(item.stock)) ? ' is-invalid' : '';
                     tr.innerHTML =
-                        '<td class="text-muted">' + (index + 1) + '</td>' +
-                        '<td><div class="tr-value">' + escapeHtml(item.name) + '</div>' +
-                        '<small class="text-muted">' + escapeHtml(item.code || '') + '</small>' +
-                        '<div class="tr-serial-cell">' + serialCell(item) + '</div></td>' +
-                        '<td class="text-right"><span class="tr-value">' + money(item.stock) + '</span> ' +
-                        '<small class="text-muted">' + escapeHtml(item.unit || '') + '</small></td>' +
-                        '<td class="text-right"><span class="tr-value tr-dest-stock">' + money(item.dest_stock || 0) +
-                        '</span></td>' +
+                        '<td class="text-center"><span class="tr-row-index">' + (index + 1) + '</span></td>' +
                         '<td>' +
-                        '<input type="number" class="form-control form-control-sm tr-qty' +
-                        (item.quantity > item.stock ? ' is-invalid' : '') + '" data-index="' + index + '"' +
-                        ' value="' + item.quantity + '" min="0.01" max="' + item.stock + '"' +
-                        ' step="' + (item.is_serial ? '1' : '0.01') + '"></td>' +
-                        '<td class="text-right text-nowrap">' +
-                        (item.is_serial
-                            ? '<button type="button" class="btn btn-sm btn-outline-info tr-serials" data-index="' +
-                              index + '" title="Seleccionar series"><i class="fas fa-barcode"></i></button> '
-                            : '') +
-                        '<button type="button" class="btn btn-sm btn-outline-danger tr-remove" data-index="' +
-                        index + '" title="Quitar producto"><i class="fas fa-trash"></i></button>' +
+                            '<div class="tr-product-name">' + escapeHtml(item.name) + '</div>' +
+                            '<div class="tr-product-code">' + escapeHtml(item.code || 'Sin código') + '</div>' +
+                            '<div class="tr-serial-cell">' + serialCell(item) + '</div>' +
+                        '</td>' +
+                        '<td class="text-right">' +
+                            '<div class="tr-value">' + money(item.stock) + '</div>' +
+                            '<small class="text-muted">' + escapeHtml(item.unit || 'UND') + '</small>' +
+                        '</td>' +
+                        '<td class="text-right">' +
+                            '<div class="tr-value tr-dest-stock">' + money(item.dest_stock || 0) + '</div>' +
+                            '<small class="text-muted">' + escapeHtml(item.unit || 'UND') + '</small>' +
+                        '</td>' +
+                        '<td>' +
+                            '<input type="number" class="form-control form-control-sm tr-qty' + stockClass + '" data-index="' + index + '"' +
+                            ' value="' + item.quantity + '" min="0.01" max="' + item.stock + '"' +
+                            ' step="' + (isSerialProduct(item) ? '1' : '0.01') + '">' +
+                        '</td>' +
+                        '<td class="text-right">' +
+                            '<div class="d-inline-flex" style="gap:.35rem;">' +
+                            (isSerialProduct(item)
+                                ? '<button type="button" class="tr-action-btn serial tr-serials" data-index="' + index + '" title="Seleccionar series"><i class="fas fa-barcode"></i></button>'
+                                : '') +
+                            '<button type="button" class="tr-action-btn danger tr-remove" data-index="' + index + '" title="Quitar"><i class="fas fa-trash-alt"></i></button>' +
+                            '</div>' +
                         '</td>';
                     itemsBody.appendChild(tr);
                 });
@@ -311,18 +413,35 @@
                 if (!row || !item) { return; }
                 var serialsCell = row.querySelector('.tr-serial-cell');
                 if (serialsCell) { serialsCell.innerHTML = serialCell(item); }
+                var qtyInput = row.querySelector('.tr-qty');
+                if (qtyInput) {
+                    qtyInput.classList.toggle('is-invalid', parseFloat(item.quantity) > parseFloat(item.stock));
+                    qtyInput.value = item.quantity;
+                }
             }
 
             function updateTotals() {
+                var totalUnits = 0;
+                var totalSerials = 0;
+                items.forEach(function (item) {
+                    totalUnits += (parseFloat(item.quantity) || 0);
+                    totalSerials += (item.serials ? item.serials.length : 0);
+                });
                 if (itemsCounter) {
-                    itemsCounter.textContent = items.length + ' producto(s)';
+                    itemsCounter.innerHTML = '<i class="fas fa-cube"></i> ' + items.length + ' producto(s)';
                 }
+                var sp = document.getElementById('summary-products');
+                var su = document.getElementById('summary-units');
+                var ss = document.getElementById('summary-serials');
+                if (sp) { sp.textContent = items.length; }
+                if (su) { su.textContent = money(totalUnits); }
+                if (ss) { ss.textContent = totalSerials; }
             }
 
             function addProduct(product) {
                 if (findItem(product.id)) {
-                    notify('warning', 'El producto ya esta agregado.');
-                    return;
+                    notify('warning', 'El producto ya está agregado.');
+                    return false;
                 }
                 items.push({
                     id: product.id,
@@ -338,6 +457,52 @@
                 });
                 render();
                 notify('success', product.name + ' agregado.');
+                return true;
+            }
+
+            function addProductWithSerial(product, serial) {
+                var item = findItem(product.id);
+                if (item) {
+                    if (!isSerialProduct(item)) {
+                        notify('warning', 'El producto ya está agregado.');
+                        return false;
+                    }
+                    if (serialSelected(item, serial.id)) {
+                        notify('warning', 'La serie ' + serial.number + ' ya fue agregada.');
+                        return false;
+                    }
+                    var nextQty = Math.trunc(parseFloat(item.quantity) || 0) + 1;
+                    if (nextQty > parseFloat(item.stock)) {
+                        notify('error', 'Stock insuficiente para ' + item.name + '. Disponible: ' + money(item.stock) + '.');
+                        return false;
+                    }
+                    item.quantity = nextQty;
+                    item.serials.push({id: serial.id, number: serial.number});
+                    render();
+                    notify('success', 'Serie ' + serial.number + ' agregada a ' + item.name + ' (' + item.serials.length + ').');
+                    return true;
+                }
+
+                var stock = parseFloat(product.stock || 0);
+                if (stock < 1) {
+                    notify('error', 'El producto no tiene stock disponible en el origen.');
+                    return false;
+                }
+                items.push({
+                    id: product.id,
+                    name: product.name,
+                    code: product.code,
+                    stock: stock,
+                    dest_stock: parseFloat(product.dest_stock || 0),
+                    unit: product.unit,
+                    is_serial: !!product.is_serial,
+                    price: parseFloat(product.price || 0),
+                    quantity: 1,
+                    serials: [{id: serial.id, number: serial.number}]
+                });
+                render();
+                notify('success', product.name + ' agregado con serie ' + serial.number + '.');
+                return true;
             }
 
             function hideResults() {
@@ -345,10 +510,15 @@
                 resultsBox.innerHTML = '';
             }
 
+            function showSerialFeedback(html, type) {
+                var cls = type === 'error' ? 'alert-danger' : (type === 'warning' ? 'alert-warning' : 'alert-info');
+                serialFeedback.innerHTML = '<div class="alert ' + cls + ' py-2 px-3 mb-0" style="border-radius:8px;font-size:.85rem;">' + html + '</div>';
+            }
+            function clearSerialFeedback() { serialFeedback.innerHTML = ''; }
+
             function renderResults(results) {
                 if (!results.length) {
-                    resultsBox.innerHTML = '<div class="p-3 text-muted small">' +
-                        'No se encontraron productos con stock en el almacen seleccionado.</div>';
+                    resultsBox.innerHTML = '<div class="p-3 text-muted small"><i class="fas fa-search mr-1"></i>No se encontraron productos con stock en el almacén seleccionado.</div>';
                     resultsBox.classList.add('show');
                     return;
                 }
@@ -358,31 +528,75 @@
                     var item = document.createElement('div');
                     item.className = 'tr-search-item' + (added ? ' disabled' : '');
                     item.innerHTML =
-                        '<div class="d-flex justify-content-between align-items-center">' +
-                        '<div><div class="tr-name">' + escapeHtml(product.name) + '</div>' +
-                        '<div class="tr-meta">' + escapeHtml(product.code || 'Sin codigo') +
-                        (product.barcode ? ' &middot; ' + escapeHtml(product.barcode) : '') + '</div></div>' +
-                        '<div class="text-right"><span class="tr-mini-badge">Origen: ' + money(product.stock) + ' ' +
-                        escapeHtml(product.unit || '') + '</span>' +
-                        ' <span class="tr-mini-badge">Destino: ' + money(product.dest_stock || 0) + '</span>' +
-                        (product.is_serial ? ' <span class="badge badge-info">Series: ' +
-                            product.serials_count + '</span>' : '') +
-                        (added ? ' <span class="badge badge-secondary">Agregado</span>' : '') +
-                        '</div></div>';
+                        '<div class="d-flex justify-content-between align-items-start" style="gap:.75rem;">' +
+                            '<div style="min-width:0;">' +
+                                '<div class="tr-name">' + escapeHtml(product.name) + '</div>' +
+                                '<div class="tr-meta">' +
+                                    '<span class="tr-meta-code">' + escapeHtml(product.code || 'Sin código') + '</span>' +
+                                    (product.barcode ? ' <span class="text-muted">&middot; ' + escapeHtml(product.barcode) + '</span>' : '') +
+                                '</div>' +
+                            '</div>' +
+                            '<div class="text-right" style="flex:0 0 auto;">' +
+                                '<span class="tr-stock-pill"><i class="fas fa-warehouse"></i> Origen: ' + money(product.stock) + '</span> ' +
+                                '<span class="tr-stock-pill dest">Destino: ' + money(product.dest_stock || 0) + '</span>' +
+                                (product.is_serial ? ' <span class="tr-stock-pill" style="background:#fff7e6;color:#9a6700;border-color:#f0e2b6;"><i class="fas fa-barcode"></i> Serie</span>' : '') +
+                                (added ? ' <span class="badge badge-secondary" style="border-radius:20px;padding:.3rem .55rem;">Agregado</span>' : '') +
+                            '</div>' +
+                        '</div>';
                     item.addEventListener('click', function () {
                         if (added) { return; }
                         addProduct(product);
                         hideResults();
                         searchInput.value = '';
+                        searchInput.focus();
                     });
                     resultsBox.appendChild(item);
                 });
                 resultsBox.classList.add('show');
             }
 
-            async function fetchProducts(term) {
+            function renderSerialResults(results, term) {
+                if (!results.length) {
+                    resultsBox.innerHTML = '<div class="p-3 text-muted small"><i class="fas fa-barcode mr-1"></i>No se encontró ninguna serie disponible con "' + escapeHtml(term) + '".</div>';
+                    resultsBox.classList.add('show');
+                    return;
+                }
+                resultsBox.innerHTML = '';
+                results.forEach(function (row) {
+                    var serial = row.serial || {};
+                    var product = row.product || {};
+                    var item = findItem(product.id);
+                    var already = item && serialSelected(item, serial.id);
+                    var el = document.createElement('div');
+                    el.className = 'tr-search-item' + (already ? ' disabled' : '');
+                    el.innerHTML =
+                        '<div class="d-flex justify-content-between align-items-start" style="gap:.75rem;">' +
+                            '<div style="min-width:0;">' +
+                                '<div class="mb-1"><span class="tr-serial-hit"><i class="fas fa-barcode"></i> ' + escapeHtml(serial.number || '') + '</span></div>' +
+                                '<div class="tr-name" style="font-size:.86rem;">' + escapeHtml(product.name || '') + '</div>' +
+                                '<div class="tr-meta"><span class="tr-meta-code">' + escapeHtml(product.code || 'Sin código') + '</span></div>' +
+                            '</div>' +
+                            '<div class="text-right" style="flex:0 0 auto;">' +
+                                '<span class="tr-stock-pill"><i class="fas fa-warehouse"></i> Origen: ' + money(product.stock) + '</span>' +
+                                (already ? ' <span class="badge badge-secondary" style="border-radius:20px;padding:.3rem .55rem;">Ya agregada</span>' :
+                                    ' <span class="badge badge-primary" style="border-radius:20px;padding:.3rem .55rem;background:#0b6fb8;">Agregar</span>') +
+                            '</div>' +
+                        '</div>';
+                    el.addEventListener('click', function () {
+                        if (already) { return; }
+                        addProductWithSerial(product, serial);
+                        hideResults();
+                        serialSearchInput.value = '';
+                        serialSearchInput.focus();
+                        clearSerialFeedback();
+                    });
+                    resultsBox.appendChild(el);
+                });
+                resultsBox.classList.add('show');
+            }
+﻿            async function fetchProducts(term) {
                 if (!originSelect.value) {
-                    notify('warning', 'Primero seleccione el almacen de origen.');
+                    notify('warning', 'Primero seleccione el almacén de origen.');
                     return;
                 }
                 var url = form.dataset.productsUrl + '?origin_store=' +
@@ -398,17 +612,93 @@
                 }
             }
 
+            async function lookupSerials(term, exact) {
+                if (!originSelect.value) {
+                    notify('warning', 'Primero seleccione el almacén de origen.');
+                    return [];
+                }
+                var url = form.dataset.serialLookupUrl + '?origin_store=' +
+                    encodeURIComponent(originSelect.value) +
+                    '&destination_store=' + encodeURIComponent(destinationSelect.value || '') +
+                    '&term=' + encodeURIComponent(term || '') +
+                    '&exact=' + (exact ? '1' : '0');
+                var response = await fetch(url, {headers: {'X-Requested-With': 'XMLHttpRequest'}});
+                var data = await response.json();
+                if (!response.ok) {
+                    throw new Error((data && data.errors && data.errors[0]) || 'No se pudo buscar la serie.');
+                }
+                return data.results || [];
+            }
+
+            async function handleSerialSubmit() {
+                var term = (serialSearchInput.value || '').trim();
+                if (!term) {
+                    notify('warning', 'Ingrese un número de serie.');
+                    serialSearchInput.focus();
+                    return;
+                }
+                if (!originSelect.value) {
+                    notify('warning', 'Primero seleccione el almacén de origen.');
+                    originSelect.focus();
+                    return;
+                }
+                clearSerialFeedback();
+                serialSearchBtn.disabled = true;
+                var originalHtml = serialSearchBtn.innerHTML;
+                serialSearchBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Buscando...';
+                try {
+                    var results = await lookupSerials(term, true);
+                    if (results.length === 1) {
+                        var row = results[0];
+                        if (addProductWithSerial(row.product, row.serial)) {
+                            serialSearchInput.value = '';
+                            hideResults();
+                            clearSerialFeedback();
+                        }
+                        serialSearchInput.focus();
+                        return;
+                    }
+                    if (results.length === 0) {
+                        // fallback: contains match (useful when scanner/input differs slightly)
+                        results = await lookupSerials(term, false);
+                    }
+                    if (results.length === 1) {
+                        var row2 = results[0];
+                        if (addProductWithSerial(row2.product, row2.serial)) {
+                            serialSearchInput.value = '';
+                            hideResults();
+                            clearSerialFeedback();
+                        }
+                        serialSearchInput.focus();
+                        return;
+                    }
+                    if (results.length === 0) {
+                        showSerialFeedback('<i class="fas fa-exclamation-circle mr-1"></i>No se encontró una serie disponible con <b>' + escapeHtml(term) + '</b> en el almacén de origen.', 'warning');
+                        hideResults();
+                        serialSearchInput.focus();
+                        return;
+                    }
+                    showSerialFeedback('<i class="fas fa-info-circle mr-1"></i>Se encontraron <b>' + results.length + '</b> coincidencias. Seleccione la serie correcta.', 'info');
+                    renderSerialResults(results, term);
+                } catch (error) {
+                    notify('error', error.message || 'No se pudo buscar la serie.');
+                } finally {
+                    serialSearchBtn.disabled = false;
+                    serialSearchBtn.innerHTML = originalHtml;
+                }
+            }
+
             function openSerials(index) {
                 if (!originSelect.value) {
-                    notify('warning', 'Seleccione el almacen de origen.');
+                    notify('warning', 'Seleccione el almacén de origen.');
                     return;
                 }
                 serialModalIndex = index;
                 var item = items[index];
                 document.getElementById('serials-product').textContent =
-                    item.name + ' - cantidad solicitada: ' + item.quantity;
+                    item.name + ' — Cantidad solicitada: ' + Math.max(0, Math.trunc(item.quantity));
                 document.getElementById('serials-list').innerHTML =
-                    '<div class="text-center text-muted py-3"><i class="fas fa-spinner fa-spin mr-2"></i>Cargando series...</div>';
+                    '<div class="text-center text-muted py-4"><i class="fas fa-spinner fa-spin mr-2"></i>Cargando series disponibles...</div>';
                 document.getElementById('serials-search').value = '';
                 $('#serialsModal').modal('show');
 
@@ -430,9 +720,9 @@
                 if (!item) { return; }
                 var list = document.getElementById('serials-list');
                 if (!availableSerials.length) {
-                    list.innerHTML = '<div class="tr-empty"><i class="fas fa-barcode d-block"></i>' +
-                        '<h6 class="mb-1">Sin series disponibles</h6>' +
-                        '<p class="mb-0">El almacen de origen no tiene series disponibles para este producto.</p></div>';
+                    list.innerHTML = '<div class="tr-empty"><div class="tr-empty-icon"><i class="fas fa-barcode"></i></div>' +
+                        '<h6>Sin series disponibles</h6>' +
+                        '<p class="mb-0">El almacén de origen no tiene series disponibles para este producto.</p></div>';
                     updateSerialsCounter();
                     return;
                 }
@@ -446,7 +736,7 @@
                     label.innerHTML =
                         '<input type="checkbox" value="' + serial.id + '" data-number="' +
                         escapeHtml(number) + '"' + (selected ? ' checked' : '') + '>' +
-                        '<span>' + escapeHtml(number) + '</span>';
+                        '<span class="tr-serial-num">' + escapeHtml(number) + '</span>';
                     list.appendChild(label);
                 });
                 updateSerialsCounter();
@@ -456,9 +746,17 @@
                 var item = items[serialModalIndex];
                 if (!item) { return; }
                 document.getElementById('serials-counter').textContent =
-                    item.serials.length + ' de ' + Math.trunc(item.quantity) + ' seleccionada(s)';
+                    item.serials.length + ' de ' + Math.max(0, Math.trunc(item.quantity)) + ' seleccionada(s)';
             }
 
+            // Mode switch
+            document.querySelectorAll('.tr-mode-btn[data-mode]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    setSearchMode(btn.getAttribute('data-mode'));
+                });
+            });
+
+            // Product search
             searchInput.addEventListener('input', function () {
                 window.clearTimeout(searchTimer);
                 var term = searchInput.value.trim();
@@ -466,13 +764,39 @@
                 if (term.length === 1) { hideResults(); return; }
                 searchTimer = window.setTimeout(function () { fetchProducts(term); }, 250);
             });
-
             searchInput.addEventListener('focus', function () {
-                if (originSelect.value) { fetchProducts(searchInput.value.trim()); }
+                if (originSelect.value && searchMode === 'product') { fetchProducts(searchInput.value.trim()); }
+            });
+
+            // Serial search
+            serialSearchInput.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    handleSerialSubmit();
+                }
+            });
+            serialSearchBtn.addEventListener('click', function () {
+                handleSerialSubmit();
+            });
+            serialSearchInput.addEventListener('input', function () {
+                window.clearTimeout(searchTimer);
+                var term = serialSearchInput.value.trim();
+                clearSerialFeedback();
+                if (!originSelect.value || term.length < 2) { hideResults(); return; }
+                searchTimer = window.setTimeout(async function () {
+                    try {
+                        var results = await lookupSerials(term, false);
+                        if (searchMode === 'serial' && serialSearchInput.value.trim() === term) {
+                            renderSerialResults(results, term);
+                        }
+                    } catch (e) { /* silent */ }
+                }, 280);
             });
 
             document.addEventListener('click', function (event) {
-                if (!event.target.closest('.tr-search-wrap')) { hideResults(); }
+                if (!event.target.closest('.tr-search-wrap') && !event.target.closest('#mode-serial-panel')) {
+                    hideResults();
+                }
             });
 
             itemsBody.addEventListener('input', function (event) {
@@ -483,7 +807,7 @@
                 var value = parseFloat(event.target.value);
                 item.quantity = isNaN(value) ? 0 : value;
                 event.target.classList.toggle('is-invalid', item.quantity > item.stock);
-                if (item.is_serial) {
+                if (isSerialProduct(item)) {
                     var limit = Math.max(0, Math.trunc(item.quantity));
                     if (item.serials.length > limit) {
                         item.serials = item.serials.slice(0, limit);
@@ -518,8 +842,7 @@
                 if (event.target.checked) {
                     if (item.serials.length >= limit) {
                         event.target.checked = false;
-                        notify('warning', 'La cantidad solicitada es ' + limit +
-                            '. Aumente la cantidad para seleccionar mas series.');
+                        notify('warning', 'La cantidad solicitada es ' + limit + '. Aumente la cantidad para seleccionar más series.');
                         return;
                     }
                     if (!serialSelected(item, serialId)) {
@@ -551,7 +874,7 @@
 
             originSelect.addEventListener('change', function () {
                 if (items.length) {
-                    if (!window.confirm('Cambiar el almacen de origen quitara los productos agregados. ¿Desea continuar?')) {
+                    if (!window.confirm('Cambiar el almacén de origen quitará los productos agregados. ¿Desea continuar?')) {
                         originSelect.value = lastOrigin;
                         return;
                     }
@@ -560,6 +883,7 @@
                 }
                 lastOrigin = originSelect.value;
                 hideResults();
+                clearSerialFeedback();
             });
 
             destinationSelect.addEventListener('change', function () {
@@ -585,7 +909,7 @@
                     });
                     render();
                 } catch (error) {
-                    notify('warning', 'No se pudo actualizar el stock del almacen destino.');
+                    notify('warning', 'No se pudo actualizar el stock del almacén destino.');
                 }
             }
 
@@ -618,11 +942,11 @@
 
             function validatePayload(payload) {
                 var errors = [];
-                if (!payload.origin_store) { errors.push('Seleccione el almacen de origen.'); }
-                if (!payload.destination_store) { errors.push('Seleccione el almacen de destino.'); }
+                if (!payload.origin_store) { errors.push('Seleccione el almacén de origen.'); }
+                if (!payload.destination_store) { errors.push('Seleccione el almacén de destino.'); }
                 if (payload.origin_store && payload.destination_store &&
                     payload.origin_store === payload.destination_store) {
-                    errors.push('El almacen de origen y destino deben ser diferentes.');
+                    errors.push('El almacén de origen y destino deben ser diferentes.'); 
                 }
                 if (!payload.details.length) { errors.push('Agregue al menos un producto.'); }
                 items.forEach(function (item) {
@@ -630,15 +954,13 @@
                     if (!(quantity > 0)) {
                         errors.push('La cantidad de ' + item.name + ' debe ser mayor a cero.');
                     } else if (quantity > item.stock) {
-                        errors.push('Stock insuficiente de ' + item.name + '. Disponible: ' +
-                            money(item.stock) + '.');
+                        errors.push('Stock insuficiente de ' + item.name + '. Disponible: ' + money(item.stock) + '.');
                     }
-                    if (item.is_serial && quantity > 0) {
+                    if (isSerialProduct(item) && quantity > 0) {
                         if (quantity !== Math.trunc(quantity)) {
-                            errors.push(item.name + ': la cantidad debe ser un numero entero.');
+                            errors.push(item.name + ': la cantidad debe ser un número entero.');
                         } else if (item.serials.length !== Math.trunc(quantity)) {
-                            errors.push(item.name + ': seleccione ' + Math.trunc(quantity) +
-                                ' serie(s). Seleccionadas: ' + item.serials.length + '.');
+                            errors.push(item.name + ': seleccione ' + Math.trunc(quantity) + ' serie(s). Seleccionadas: ' + item.serials.length + '.');
                         }
                     }
                 });
@@ -672,7 +994,7 @@
                             body: JSON.stringify(payload)
                         });
                         var data = await response.json().catch(function () {
-                            return {errors: ['Respuesta invalida del servidor.']};
+                            return {errors: ['Respuesta inválida del servidor.']};
                         });
                         if (!response.ok) {
                             showErrors(data.errors || ['No se pudo guardar el traspaso.']);

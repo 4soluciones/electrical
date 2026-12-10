@@ -36,7 +36,7 @@ class FormProduct(forms.ModelForm):
         fields = ('name',
                   'observation', 'code', 'stock_min',
                   'stock_max', 'product_family', 'product_brand', 'photo',
-                  'barcode',  'is_enabled', 'type_product'
+                  'barcode', 'is_enabled', 'is_serial', 'type_product'
                   # , 'valvule', 'product_subcategory',
                   # 'is_supply', 'is_merchandise', 'is_epp', 'is_equipment',
                   # 'is_machine', 'is_purchased', 'is_manufactured', 'is_imported', 'is_granel'
@@ -54,6 +54,7 @@ class FormProduct(forms.ModelForm):
             # 'valvule': 'Tipo de Valvula',
             # 'product_subcategory': 'Subcategoria',
             'is_enabled': 'Habilitado',
+            'is_serial': 'Maneja serie',
             'type_product': 'Tipo de Producto',
             # 'is_supply': 'Suministro',
             # 'is_merchandise': 'Mercancia',
@@ -128,6 +129,12 @@ class FormProduct(forms.ModelForm):
             'is_enabled': forms.CheckboxInput(
                 attrs={
                     'class': 'form-check-input',
+                }
+            ),
+            'is_serial': forms.CheckboxInput(
+                attrs={
+                    'class': 'form-check-input',
+                    'id': 'id_is_serial',
                 }
             ),
             # 'valvule': forms.Select(

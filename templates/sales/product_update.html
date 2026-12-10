@@ -1,106 +1,74 @@
-<div class="modal-dialog modal-dialog-centered modal-lg" role="document">
-
-    <div class="modal-content">
-
-        <div class="modal-header">
-            <h5 class="modal-title roboto-condensed-regular font-weight-bold">EDITANDO: {{ object }}</h5>
-            <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+<div class="modal-dialog modal-dialog-centered modal-xl" role="document">
+    <div class="modal-content" style="border:0;border-radius:16px;overflow:hidden;box-shadow:0 18px 50px rgba(22,50,74,.18);">
+        <div class="modal-header" style="background:linear-gradient(135deg,#1f6f54 0%, #185a45 100%);color:#fff;border-bottom:0;padding:18px 24px;">
+            <div>
+                <h5 class="modal-title" style="font-weight:800;font-size:1.15rem;margin:0;"><i class="fas fa-edit mr-2"></i>Editar producto</h5>
+                <div style="font-size:.82rem;opacity:.9;margin-top:3px;">{{ object }}</div>
+            </div>
+            <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close" style="opacity:.9;text-shadow:none;">
                 <span aria-hidden="true">&times;</span>
             </button>
         </div>
 
-        <form class="was-validated" id="product-update-form" action="{% url 'sales:json_product_edit' object.id %}" method="POST"  enctype="multipart/form-data">
+        <form class="was-validated" id="product-update-form" action="{% url 'sales:json_product_edit' object.id %}" method="POST" enctype="multipart/form-data">
             {% csrf_token %}
-
-            <div class="modal-body">
+            <div class="modal-body" style="background:#f4f8fb;padding:20px 24px;">
                 {% include "sales/product_form.html" %}
-{#                imagen: {{ object.photo.url }}#}
-            </div><!-- modal-body -->
-
-
-            <div class="modal-footer">
-
-                <button type="button" class="btn btn-secondary" data-dismiss="modal">Cerrar</button>
-                &nbsp;
-                <button id="btn-product-update-submit" type="submit" class="btn btn-warning">Guardar</button>
-
             </div>
-
+            <div class="modal-footer" style="background:#fbfdff;border-top:1px solid #e6eef5;padding:16px 24px;">
+                <button type="button" class="btn btn-light" data-dismiss="modal" style="border-radius:10px;font-weight:700;padding:10px 18px;border:1px solid #cfdae5;color:#486581;">
+                    <i class="fas fa-times mr-1"></i> Cancelar
+                </button>
+                <button id="btn-product-update-submit" type="submit" class="btn btn-success" style="border-radius:10px;font-weight:700;padding:10px 20px;background:#1f8f5f;border-color:#1f8f5f;box-shadow:0 4px 10px rgba(31,143,95,.18);">
+                    <i class="fas fa-save mr-1"></i> Guardar cambios
+                </button>
+            </div>
         </form>
-
     </div>
 </div>
+
 <script type="text/javascript">
-
-
-    // $('#blah').attr('src', "{{ object.photo.url }}");
-
     $("#product-update-form").submit(function (event) {
-        //stop submit the form, we will post it manually.
         event.preventDefault();
-        // Create an FormData object
         var data = new FormData($('#product-update-form').get(0));
-        // disabled the submit button
-        $("#btn-product-update-submit").attr("disabled");
-        //alert("SUBMIT");
+        var $btn = $("#btn-product-update-submit");
+        $btn.prop("disabled", true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Guardando...');
         $.ajax({
-            //Cómo podemos ver, mediante el uso de JQuery, estamos haciendo una solicitud POST a la url
             url: $(this).attr('action'),
             type: $(this).attr('method'),
             data: data,
-            cache: false, //If set to false, it will force requested pages not to be cached by the browser.
-            processData: false, // Important!, it prevent jQuery form transforming the data into a query string
-            contentType: false, //Es imperativo que establezca la opción contentType en false, forzando a jQuery a no agregar un encabezado Content-Type
+            cache: false,
+            processData: false,
+            contentType: false,
             success: function (response, textStatus, xhr) {
-                //Recibe un json serializado
-                console.log(textStatus);
-
-                if(xhr.status==200){
-
-                    var parse = JSON.parse(response);
-                    product_name = parse['product'].name;
-                    console.log("product_name: " + product_name);
-                    toastr.success('Actualizado con exito.','¡Bien hecho!');
-
-                    {#$.ajax({#}
-                    {#    url: '{% url 'sales:json_product_list' %}',#}
-                    {#    async: true,#}
-                    {#    dataType: 'json',#}
-                    {#    type: 'GET',#}
-                    {#    // data: {'search': search},#}
-                    {#    success: function (response) {#}
-                    {#        $("#product-grid-list").html(response.result);#}
-                    {#        refreshTable();#}
-                    {#    },#}
-                    {#    fail: function (response) {#}
-                    {#        toastr.error ("Error. ", '¡Inconcebible!');#}
-                    {#    }#}
-                    {# });#}
-
-
-                }
-
-                $("#btn-product-update-submit").removeAttr("disabled");
-                $('#edition').modal('hide');
-            },
-            error : function(jqXhr, textStatus, xhr) { // provide a bit more info about the error to the console
-
-                if(jqXhr.status==500){
-
-                    error = jqXhr.responseJSON.error;
-
-                    if (typeof jqXhr.responseJSON.form_invalid.name !== undefined || jqXhr.responseJSON.form_invalid.name !== null) {
-                        toastr.error (jqXhr.responseJSON.form_invalid.name, '¡Inconcebible!');
+                if (xhr.status == 200) {
+                    toastr.success('Producto actualizado correctamente.', 'Bien hecho');
+                    $('#edition').modal('hide');
+                    // refresh visible list if present
+                    if (typeof showAllProducts === 'function' && $('#product-grid-list').length && $('#product-grid-list').children().length) {
+                        // keep current filter when possible
+                        var value = ($('#custom-input-product-by-name').val() || '').trim();
+                        var brand = $('#brand_id').val() || '0';
+                        if (value) { getProducts('name_contains', value, brand); }
+                        else if (brand && brand !== '0') { getProducts('brand', '', brand); }
+                        else { /* no forced reload to avoid losing context */ }
                     }
                 }
-                else{
-                    console.log(" STATUS: " + xhr + " " + textStatus);
+            },
+            error: function (jqXhr) {
+                var msg = 'No se pudo actualizar el producto.';
+                if (jqXhr.status == 500 && jqXhr.responseJSON) {
+                    if (jqXhr.responseJSON.form_invalid && jqXhr.responseJSON.form_invalid.name) {
+                        msg = jqXhr.responseJSON.form_invalid.name;
+                    } else if (jqXhr.responseJSON.error) {
+                        msg = jqXhr.responseJSON.error;
+                    }
                 }
-
-                $("#btn-product-update-submit").removeAttr("disabled");
-                $('#edition').modal('hide');
+                toastr.error(msg, 'Error');
+            },
+            complete: function () {
+                $btn.prop("disabled", false).html('<i class="fas fa-save mr-1"></i> Guardar cambios');
             }
-        });//end ajax
-    }); //end submit
-
+        });
+    });
 </script>
