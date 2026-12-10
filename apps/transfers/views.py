@@ -213,17 +213,22 @@ def transfer_create(request):
                 )
 
                 serial_ids = item.get('serials') or []
-                for serial_id in serial_ids:
-                    try:
-                        serial_obj = ProductSerial.objects.get(pk=int(serial_id))
-                    except (TypeError, ValueError, ProductSerial.DoesNotExist):
-                        raise ValidationError(
-                            'Una de las series seleccionadas ya no existe.')
-                    TransferDetailSerial.objects.create(
-                        detail=detail,
-                        product_serial=serial_obj,
-                        serial_number=serial_obj.serial_number or '',
-                    )
+                # Solo procesar/validar series para productos que manejan series.
+                # Los productos sin serie no deben bloquear el traspaso.
+                if product.is_serial:
+                    for serial_id in serial_ids:
+                        if serial_id in (None, '', 0, '0'):
+                            continue
+                        try:
+                            serial_obj = ProductSerial.objects.get(pk=int(serial_id))
+                        except (TypeError, ValueError, ProductSerial.DoesNotExist):
+                            raise ValidationError(
+                                'Una de las series seleccionadas ya no existe.')
+                        TransferDetailSerial.objects.create(
+                            detail=detail,
+                            product_serial=serial_obj,
+                            serial_number=serial_obj.serial_number or '',
+                        )
 
             transfer_errors = validate_transfer(transfer)
             if transfer_errors:
