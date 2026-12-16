@@ -426,7 +426,9 @@ def format_order_issue_date(order_obj, fmt="%d-%m-%Y"):
 
 def print_ticket_order_sales(request, pk=None, t=None):  # Ticket
 
-    _wt = 3.14 * inch - 4.5 * 0.05 * inch
+    # ZKP8008 (80mm): área imprimible segura ~72mm. Se usa 2.83" de página y
+    # contenido reducido + márgenes para evitar recorte del lado derecho.
+    _wt = 2.83 * inch - 5 * 0.05 * inch  # 72mm papel, contenido seguro (~65.5mm)
 
     order_obj = Order.objects.get(pk=pk)
     client_id = order_obj.client.id
@@ -467,8 +469,8 @@ def print_ticket_order_sales(request, pk=None, t=None):  # Ticket
     line = '---------------------------------------------------------'
 
     I = Image(logo)
-    I.drawHeight = 3.35 * inch / 2.9
-    I.drawWidth = 3.4 * inch / 2.9
+    I.drawHeight = 2.9 * inch / 2.9
+    I.drawWidth = 2.9 * inch / 2.9
 
     _tbl_header = [
         [I, _title],
@@ -717,13 +719,14 @@ def print_ticket_order_sales(request, pk=None, t=None):  # Ticket
         styles["Center_footer_narrow"]))
     buff = io.BytesIO()
 
+    # Márgenes para ZKP8008: evita que el driver corte el lado derecho.
     ml = 0.05 * inch
-    mr = 0.055 * inch
+    mr = 0.1 * inch
     ms = 0.039 * inch
     mi = 0.039 * inch
 
     doc = SimpleDocTemplate(buff,
-                            pagesize=(3.14961 * inch, 7.6 * inch + (inch * 0.14 * counter)),
+                            pagesize=(2.83 * inch, 7.6 * inch + (inch * 0.14 * counter)),
                             rightMargin=mr,
                             leftMargin=ml,
                             topMargin=ms,
