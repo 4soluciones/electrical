@@ -110,6 +110,9 @@
     <div class="modal fade" id="modal-guide" data-backdrop="static" data-keyboard="false" tabindex="-1"
          aria-labelledby="staticBackdropLabel" aria-hidden="true"></div>
 
+    <div class="modal fade" id="modal-grouped-billing" data-backdrop="static" data-keyboard="false" tabindex="-1"
+         aria-labelledby="groupedBillingModalLabel" aria-hidden="true"></div>
+
     <!-- Estilos personalizados -->
     <style>
         .loading-overlay {
@@ -269,6 +272,7 @@
                 success: function (response, textStatus, xhr) {
                     if (xhr.status === 200) {
                         $('#sales-grid-list').html(response.grid);
+                        updateConsignmentSelection();
                         $('#loading-666').hide();
                     }
                 },
@@ -325,6 +329,7 @@
                     if (xhr.status === 200) {
                         toastr.success(response.message || 'Orden anulada', '¡ORDEN ACTUALIZADA CORRECTAMENTE!');
                         $('#sales-grid-list').html(response.grid);
+                        updateConsignmentSelection();
                     }
                 },
                 error: function (jqXhr) {
@@ -482,6 +487,319 @@
                 }
             });
         }
+
+        // ---------- Facturación agrupada de consignaciones ----------
+        let groupedBillingSerials = {};
+        let groupedBillingDefaults = {};
+
+        function selectedConsignmentIds() {
+            return $('.consignment-select:checked').map(function () {
+                return $(this).data('order-id');
+            }).get();
+        }
+
+        function updateConsignmentSelection() {
+            const $checked = $('.consignment-select:checked');
+            const clientIds = new Set(
+                $checked.map(function () {
+                    return String($(this).data('client-id') || '');
+                }).get()
+            );
+            const isValid = $checked.length > 0 && clientIds.size === 1;
+
+            $('#selected-consignments-count').text($checked.length);
+            $('#btn-bill-consignments').prop('disabled', !isValid);
+            $('#selected-consignments-hint').html(
+                clientIds.size > 1
+                    ? '<span class="text-danger">Seleccione consignaciones de un solo cliente</span>'
+                    : 'Seleccione consignaciones de un mismo cliente'
+            );
+
+            $('.consignment-select').each(function () {
+                const orderId = $(this).data('order-id');
+                $('#table-dictionary tbody tr[pk="' + orderId + '"]')
+                    .toggleClass('consignment-row-selected', $(this).is(':checked'));
+            });
+        }
+
+        $(document).on('change', '.consignment-select', updateConsignmentSelection);
+
+        $(document).on('click', '#btn-bill-consignments', function () {
+            const ids = selectedConsignmentIds();
+            if (!ids.length) {
+                return;
+            }
+            $('#loading-666').show();
+            $.ajax({
+                url: '/sales/modal_grouped_consignment_billing/',
+                type: 'GET',
+                dataType: 'json',
+                data: {ids: ids.join(',')},
+                success: function (response) {
+                    if (response.status) {
+                        $('#modal-grouped-billing').empty().html(response.grid).modal('show');
+                        groupedBillingSerials = JSON.parse(
+                            $('#grouped-billing-serials-data').text() || '{}'
+                        );
+                        groupedBillingDefaults = JSON.parse(
+                            $('#grouped-billing-defaults-data').text() || '{}'
+                        );
+                        refreshGroupedBillingSeries();
+                        syncGroupedBillingDocumentFields(true);
+                    } else {
+                        toastr.error(response.message || 'No se pudo abrir la facturación', '¡Error!');
+                    }
+                },
+                error: function (jqXhr) {
+                    const message = jqXhr.responseJSON && jqXhr.responseJSON.message;
+                    toastr.error(message || 'No se pudo abrir la facturación', '¡Error!');
+                },
+                complete: function () {
+                    $('#loading-666').hide();
+                }
+            });
+        });
+
+        function groupedBillingType() {
+            return $('input[name="voucher_type"]:checked').val() || 'F';
+        }
+
+        function refreshGroupedBillingSeries(refreshCorrelative) {
+            const type = groupedBillingType();
+            const serials = groupedBillingSerials[type] || [];
+            const defaults = groupedBillingDefaults[type] || {};
+            const $select = $('#grouped-billing-series').empty();
+
+            if (!serials.length) {
+                $select.append($('<option>', {value: defaults.serial || '', text: defaults.serial || 'Sin serie'}));
+            } else {
+                serials.forEach(function (item) {
+                    const label = item.label + (item.allows_past_date ? ' (fecha pasada)' : '');
+                    $select.append($('<option>', {value: item.serial, text: label}));
+                });
+            }
+            if (defaults.serial) {
+                $select.val(defaults.serial);
+            }
+            $('#grouped-billing-serial-value').val($select.val() || defaults.serial || '');
+            $('#grouped-billing-correlative').val(defaults.correlative || '');
+            if (refreshCorrelative !== false) {
+                updateGroupedBillingCorrelative();
+            }
+        }
+
+        function updateGroupedBillingCorrelative() {
+            const type = groupedBillingType();
+            const serial = $('#grouped-billing-series').val() || '';
+            $('#grouped-billing-serial-value').val(serial);
+            $.get('/sales/get_correlative_by_type/', {
+                type_bill_document: type,
+                serial: serial,
+                include_series: 0
+            }, function (response) {
+                if (!response.status) {
+                    return;
+                }
+                $('#grouped-billing-correlative').val(response.correlative);
+                $('#grouped-billing-issue-date')
+                    .attr('min', response.min_issue_date)
+                    .attr('max', response.max_issue_date);
+                const hint = response.issue_date_hint ||
+                    'El correlativo se obtiene de la serie activa del comprobante seleccionado.';
+                $('#grouped-billing-hint').html('<i class="fas fa-info-circle mr-1"></i>' + hint);
+            });
+        }
+
+        function groupedBillingDocumentType() {
+            return $('#grouped-client-document-type').val() || (groupedBillingType() === 'F' ? '06' : '01');
+        }
+
+        function groupedBillingDocumentMaxLength(documentType) {
+            if (documentType === '01') {
+                return 8;
+            }
+            if (documentType === '06') {
+                return 11;
+            }
+            return 15;
+        }
+
+        function rememberGroupedBillingDocument() {
+            const documentType = groupedBillingDocumentType();
+            const documentNumber = ($('#grouped-client-document-number').val() || '').trim();
+            if (documentType === '06') {
+                $('#grouped-client-ruc-store').val(documentNumber);
+            } else if (documentType === '01') {
+                $('#grouped-client-dni-store').val(documentNumber);
+            }
+        }
+
+        function syncGroupedBillingDocumentFields(resetFromVoucher) {
+            const voucherType = groupedBillingType();
+            const expectedType = voucherType === 'F' ? '06' : '01';
+            if (resetFromVoucher) {
+                rememberGroupedBillingDocument();
+                $('#grouped-client-document-type').val(expectedType);
+            }
+            const documentType = groupedBillingDocumentType();
+            const storedNumber = documentType === '06'
+                ? ($('#grouped-client-ruc-store').val() || '')
+                : ($('#grouped-client-dni-store').val() || '');
+            if (resetFromVoucher) {
+                $('#grouped-client-document-number').val(storedNumber);
+            }
+            $('#grouped-client-document-number').attr(
+                'maxlength', groupedBillingDocumentMaxLength(documentType)
+            );
+        }
+
+        function searchGroupedBillingClient() {
+            const documentType = groupedBillingDocumentType();
+            const documentNumber = ($('#grouped-client-document-number').val() || '').trim();
+            const $button = $('#btn-grouped-search-client');
+
+            if (!documentNumber) {
+                toastr.warning('Ingrese el número de documento para buscar al cliente', '¡Atención!');
+                $('#grouped-client-document-number').focus();
+                return;
+            }
+            if (documentType === '01' && documentNumber.length !== 8) {
+                toastr.warning('El DNI debe tener 8 caracteres', '¡Atención!');
+                return;
+            }
+            if (documentType === '06' && documentNumber.length !== 11) {
+                toastr.warning('El RUC debe tener 11 caracteres', '¡Atención!');
+                return;
+            }
+
+            $button.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i>');
+            $.ajax({
+                url: '/sales/get_name_business/',
+                type: 'GET',
+                dataType: 'json',
+                data: {
+                    nro_document: documentNumber,
+                    type: documentType
+                },
+                success: function (response) {
+                    if (!response || !response.result) {
+                        toastr.error((response && (response.error || response.message)) || 'No se encontró el cliente', '¡Error!');
+                        return;
+                    }
+                    $('#grouped-client-id').val(response.pk || '');
+                    $('#grouped-client-names').val(response.result);
+                    if (response.address && response.address !== '-') {
+                        $('#grouped-client-address').val(response.address);
+                    }
+                    rememberGroupedBillingDocument();
+                    if ($('#grouped-client-code').length) {
+                        $('#grouped-client-code').val('');
+                    }
+                    toastr.success('Cliente encontrado', '¡Bien hecho!');
+                },
+                error: function (jqXhr) {
+                    const message = jqXhr.responseJSON && (jqXhr.responseJSON.error || jqXhr.responseJSON.message);
+                    toastr.error(message || 'No se pudo consultar el documento', '¡Error de consulta!');
+                },
+                complete: function () {
+                    $button.prop('disabled', false).html('<i class="fas fa-search"></i>');
+                }
+            });
+        }
+
+        $(document).on('change', 'input[name="voucher_type"]', function () {
+            refreshGroupedBillingSeries(true);
+            syncGroupedBillingDocumentFields(true);
+        });
+        $(document).on('change', '#grouped-billing-series', updateGroupedBillingCorrelative);
+        $(document).on('focus', '#grouped-client-document-type', function () {
+            $(this).data('previous-type', $(this).val());
+        });
+        $(document).on('change', '#grouped-client-document-type', function () {
+            const previousType = $(this).data('previous-type') || '';
+            const currentNumber = ($('#grouped-client-document-number').val() || '').trim();
+            if (previousType === '06') {
+                $('#grouped-client-ruc-store').val(currentNumber);
+            } else if (previousType === '01') {
+                $('#grouped-client-dni-store').val(currentNumber);
+            }
+            const documentType = groupedBillingDocumentType();
+            const storedNumber = documentType === '06'
+                ? ($('#grouped-client-ruc-store').val() || '')
+                : ($('#grouped-client-dni-store').val() || '');
+            $('#grouped-client-document-number')
+                .val(storedNumber)
+                .attr('maxlength', groupedBillingDocumentMaxLength(documentType));
+            $(this).data('previous-type', documentType);
+        });
+        $(document).on('input', '#grouped-client-document-number', rememberGroupedBillingDocument);
+        $(document).on('click', '#btn-grouped-search-client', searchGroupedBillingClient);
+        $(document).on('keydown', '#grouped-client-document-number', function (event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                searchGroupedBillingClient();
+            }
+        });
+
+        $(document).on('submit', '#form-grouped-billing', function (event) {
+            event.preventDefault();
+            const $form = $(this);
+            const formData = new FormData($form.get(0));
+            formData.set('order_ids', $('#grouped-billing-order-ids').val());
+            formData.set('serial', $('#grouped-billing-series').val() || $('#grouped-billing-serial-value').val());
+            formData.set('voucher_type', groupedBillingType());
+            formData.set('client_id', $('#grouped-client-id').val() || '');
+            formData.set('client_document_type', groupedBillingDocumentType());
+            formData.set('client_document_number', ($('#grouped-client-document-number').val() || '').trim());
+
+            const voucherType = groupedBillingType();
+            const clientNames = ($('#grouped-client-names').val() || '').trim();
+            const clientAddress = ($('#grouped-client-address').val() || '').trim();
+            const documentType = groupedBillingDocumentType();
+            const documentNumber = ($('#grouped-client-document-number').val() || '').trim();
+            if (!clientNames) {
+                toastr.error('Ingrese el nombre o razón social del cliente', '¡Error!');
+                return;
+            }
+            if (!clientAddress) {
+                toastr.error('Ingrese la dirección del cliente', '¡Error!');
+                return;
+            }
+            if (voucherType === 'F' && (documentType !== '06' || !documentNumber)) {
+                toastr.error('Ingrese el RUC del cliente', '¡Error!');
+                return;
+            }
+            if (voucherType === 'B' && (documentType !== '01' || !documentNumber)) {
+                toastr.error('Ingrese el DNI del cliente', '¡Error!');
+                return;
+            }
+
+            $('#grouped-billing-submit').prop('disabled', true);
+            $.ajax({
+                url: $form.attr('action'),
+                type: 'POST',
+                data: formData,
+                processData: false,
+                contentType: false,
+                headers: {'X-CSRFToken': '{{ csrf_token }}'},
+                success: function (response) {
+                    if (response.status) {
+                        $('#modal-grouped-billing').modal('hide');
+                        toastr.success(response.message, '¡Comprobante emitido!');
+                        $('#search-form').trigger('submit');
+                    } else {
+                        toastr.error(response.message || 'No se pudo emitir el comprobante', '¡Error!');
+                    }
+                },
+                error: function (jqXhr) {
+                    const message = jqXhr.responseJSON && jqXhr.responseJSON.message;
+                    toastr.error(message || 'No se pudo emitir el comprobante', '¡Error!');
+                },
+                complete: function () {
+                    $('#grouped-billing-submit').prop('disabled', false);
+                }
+            });
+        });
 
     </script>
 {% endblock extrajs %}

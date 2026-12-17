@@ -1,6 +1,7 @@
 from django.core.exceptions import ValidationError
 from django.db.models.functions import Coalesce, Cast
 from django.shortcuts import render
+from django.urls import reverse
 from django.template.loader import render_to_string
 from django.views.generic import TemplateView, View, CreateView, UpdateView
 from django.views.decorators.csrf import csrf_exempt
@@ -35,7 +36,7 @@ from datetime import datetime, date, timedelta
 from django.db import DatabaseError, IntegrityError, transaction
 from django.core import serializers
 from apps.sales.views_SUNAT import send_bill_nubefact, send_receipt_nubefact, query_dni, query_api_facturacioncloud, \
-    query_api_free_ruc, query_api_peru, send_cancel_bill_nubefact, query_apis_net_dni_ruc
+    query_api_free_ruc, query_api_peru, send_cancel_bill_nubefact, query_apis_net_dni_ruc, get_new_correlative
 from apps.sales.models import OrderBill
 from apps.sales.number_to_letters import numero_a_letras, numero_a_moneda
 from django.db.models import Min, Sum, Max, Q, Prefetch, Subquery, OuterRef, Value, Exists, Count, Case, When
@@ -442,19 +443,14 @@ class ClientList(View):
                 'clientaddress_set',
                 queryset=ClientAddress.objects.select_related('district')
             ),
-            Prefetch(
-                'clientassociate_set',
-                queryset=ClientAssociate.objects.select_related('subsidiary', 'subsidiary__district')
-            )
         ).order_by('id')
 
     def get_context_data(self, **kwargs):
         contexto = {}
-        contexto['clients'] = self.get_queryset()  # agregamos la consulta al contexto
+        contexto['clients'] = self.get_queryset()
         contexto['form'] = self.form_class
         contexto['document_types'] = DocumentType.objects.all()
         contexto['districts'] = District.objects.all()
-        contexto['subsidiaries'] = Subsidiary.objects.all()
         return contexto
 
     def get(self, request, *args, **kwargs):
@@ -471,12 +467,14 @@ def new_client(request):
         phone = request.POST.get('phone', '')
         address = request.POST.get('address', '')
         email = request.POST.get('email', '')
+        code = request.POST.get('code', '').strip()
         document_number = request.POST.get('document_number', '')
         document_type_id = request.POST.get('document_type', '')
         id_district = request.POST.get('id_district', '')
         reference = request.POST.get('reference', '')
         operation = request.POST.get('operation', '')
-        client_id = int(request.POST.get('client_id', ''))  # solo se usa al editar
+        client_id_raw = request.POST.get('client_id', '0')
+        client_id = int(client_id_raw) if str(client_id_raw).strip().isdigit() else 0  # solo se usa al editar
 
         if operation == 'N':
 
@@ -486,6 +484,7 @@ def new_client(request):
                     'names': names,
                     'phone': phone,
                     'email': email,
+                    'code': code or None,
                 }
 
                 client = Client.objects.create(**data_client)
@@ -534,6 +533,7 @@ def new_client(request):
             client_obj.names = names
             client_obj.phone = phone
             client_obj.email = email
+            client_obj.code = code or None
             client_obj.save()
             district_obj = None
             if request.POST.get('id_district', '') != '0':
@@ -1770,6 +1770,16 @@ def generate_invoice(request):
         }, status=HTTPStatus.OK)
 
 
+GROUPED_BILLING_MARKER = 'CONSBIL-'
+
+
+def _sales_report_status_filter():
+    """Incluye pendientes, anuladas y consignaciones ya facturadas en grupo."""
+    return Q(status__in=['P', 'A']) | Q(
+        status='C', operation_code__startswith=GROUPED_BILLING_MARKER
+    )
+
+
 def get_sales_by_subsidiary_store(request):
     if request.method == 'GET':
         my_date = datetime.now()
@@ -1788,10 +1798,13 @@ def get_sales_by_subsidiary_store(request):
             voucher_type_filter = str(request.POST.get('voucher-type', 'TODOS'))
 
             if start_date == end_date:
-                orders = orders.filter(create_at__date=start_date, type='V', status__in=['P', 'A']).order_by('id')
+                orders = orders.filter(
+                    create_at__date=start_date, type='V'
+                ).filter(_sales_report_status_filter()).order_by('id')
             else:
-                orders = orders.filter(create_at__date__range=[start_date, end_date], type='V',
-                                       status__in=['P', 'A']).order_by('id')
+                orders = orders.filter(
+                    create_at__date__range=[start_date, end_date], type='V'
+                ).filter(_sales_report_status_filter()).order_by('id')
             
             # Aplicar filtro por tipo de comprobante
             if voucher_type_filter != 'TODOS':
@@ -1813,9 +1826,503 @@ def get_sales_by_subsidiary_store(request):
             return response
 
 
+def _parse_order_ids(raw_ids):
+    """Acepta '1,2,3', '[1,2,3]' o una lista y devuelve ids únicos."""
+    if isinstance(raw_ids, (list, tuple)):
+        values = raw_ids
+    else:
+        raw_ids = (raw_ids or '').strip()
+        if not raw_ids:
+            return []
+        if raw_ids.startswith('['):
+            try:
+                values = json.loads(raw_ids)
+            except (TypeError, ValueError):
+                return []
+        else:
+            values = raw_ids.split(',')
+
+    order_ids = []
+    for value in values:
+        try:
+            order_id = int(value)
+        except (TypeError, ValueError):
+            continue
+        if order_id > 0 and order_id not in order_ids:
+            order_ids.append(order_id)
+    return order_ids
+
+
+def _get_grouped_consignations(request, raw_ids):
+    """Valida que las consignaciones seleccionadas puedan facturarse juntas."""
+    order_ids = _parse_order_ids(raw_ids)
+    if not order_ids:
+        return None, None, None, 'Seleccione al menos una consignación.'
+
+    subsidiary_obj = get_subsidiary_by_user(request.user)
+    if subsidiary_obj is None:
+        return None, None, None, 'No hay sucursal asignada al usuario.'
+
+    try:
+        subsidiary_store_obj = SubsidiaryStore.objects.get(subsidiary=subsidiary_obj, category='V')
+    except SubsidiaryStore.DoesNotExist:
+        return None, None, None, 'No hay almacén de ventas para la sucursal.'
+
+    orders = list(
+        Order.objects.filter(id__in=order_ids)
+        .select_related('client', 'subsidiary', 'subsidiary_store')
+        .prefetch_related(
+            Prefetch(
+                'orderdetail_set',
+                queryset=OrderDetail.objects.select_related('product', 'unit'),
+            ),
+            'paymentfees_set',
+        )
+        .order_by('id')
+    )
+    if len(orders) != len(order_ids):
+        return None, None, None, 'Una o más consignaciones no existen.'
+
+    for order in orders:
+        if order.type != 'V' or order.voucher_type != 'T' or order.status in ('A', 'C'):
+            return None, None, None, 'Solo se pueden facturar consignaciones de venta vigentes.'
+        if order.subsidiary_id != subsidiary_obj.id or order.subsidiary_store_id != subsidiary_store_obj.id:
+            return None, None, None, 'Las consignaciones seleccionadas no pertenecen a su sucursal.'
+        if (order.operation_code or '').startswith(GROUPED_BILLING_MARKER):
+            return None, None, None, 'Una o más consignaciones ya fueron facturadas.'
+
+    client_ids = {order.client_id for order in orders}
+    if len(client_ids) != 1 or None in client_ids:
+        return None, None, None, 'Todas las consignaciones deben ser del mismo cliente.'
+
+    if OrderBill.objects.filter(order_id__in=order_ids).exists():
+        return None, None, None, 'Una o más consignaciones ya tienen comprobante de venta.'
+
+    return orders, subsidiary_obj, subsidiary_store_obj, None
+
+
+def _grouped_serial_context(subsidiary_obj, document_type, can_use_past):
+    serials = get_active_voucher_serials(subsidiary_obj, document_type, include_past=can_use_past)
+    selected = pick_voucher_serial(serials, document_type, '')
+    sunat_type = '1' if document_type == 'F' else '2'
+    serial_suffix = selected.code if selected else (subsidiary_obj.serial or '')
+    return {
+        'serials': serials,
+        'selected': selected,
+        'default_serial': selected.full_serial if selected else f'{document_type}{serial_suffix}',
+        'correlative': get_new_correlative(serial_suffix, sunat_type),
+    }
+
+
+def get_grouped_consignment_billing_modal(request):
+    if request.method != 'GET':
+        return JsonResponse({'status': False, 'message': 'Método no permitido'}, status=405)
+
+    orders, subsidiary_obj, subsidiary_store_obj, error = _get_grouped_consignations(
+        request, request.GET.get('ids')
+    )
+    if error:
+        return JsonResponse({'status': False, 'message': error}, status=400)
+
+    client_obj = orders[0].client
+    client_documents = list(
+        client_obj.clienttype_set.select_related('document_type').order_by('document_type_id')
+    )
+    client_address = client_obj.clientaddress_set.last()
+    client_ruc = ''
+    client_dni = ''
+    for document in client_documents:
+        if str(document.document_type_id) == '06':
+            client_ruc = document.document_number or ''
+        elif str(document.document_type_id) == '01':
+            client_dni = document.document_number or ''
+
+    default_document_type = '06' if client_ruc else ('01' if client_dni else '06')
+    default_document_number = client_ruc or client_dni
+
+    can_use_past = user_can_use_past_serial(request.user)
+    serial_context = {
+        'F': _grouped_serial_context(subsidiary_obj, 'F', can_use_past),
+        'B': _grouped_serial_context(subsidiary_obj, 'B', can_use_past),
+    }
+    serials_payload = {
+        document_type: [serialize_voucher_serial(item) for item in info['serials']]
+        for document_type, info in serial_context.items()
+    }
+
+    items = []
+    total = decimal.Decimal(0)
+    for order in orders:
+        for detail in order.orderdetail_set.all():
+            subtotal = detail.quantity_sold * detail.price_unit
+            total += subtotal
+            items.append({
+                'order_id': order.id,
+                'consignment': str(order.correlative_sale).zfill(8),
+                'product': detail.product.name,
+                'unit': detail.unit.name,
+                'quantity': detail.quantity_sold,
+                'price': detail.price_unit,
+                'subtotal': subtotal,
+            })
+
+    context = {
+        'orders': orders,
+        'order_ids': [order.id for order in orders],
+        'client': client_obj,
+        'client_documents': client_documents,
+        'client_address': client_address,
+        'client_ruc': client_ruc,
+        'client_dni': client_dni,
+        'default_document_type': default_document_type,
+        'default_document_number': default_document_number,
+        'client_address_text': (client_address.address if client_address else '') or '',
+        'items': items,
+        'total': total,
+        'can_use_past': can_use_past,
+        'today': timezone.localdate().strftime('%Y-%m-%d'),
+        'default_serial_f': serial_context['F']['default_serial'],
+        'default_serial_b': serial_context['B']['default_serial'],
+        'correlative_f': serial_context['F']['correlative'],
+        'correlative_b': serial_context['B']['correlative'],
+        'serials_json': json.dumps(serials_payload),
+    }
+    html = render_to_string('sales/modal_grouped_consignment_billing.html', context, request=request)
+    return JsonResponse({
+        'status': True,
+        'grid': html,
+        'order_ids': [order.id for order in orders],
+        'client_name': str(client_obj),
+        'total': float(total),
+    })
+
+
+def _posted_or_current(request, field_name, current_value=''):
+    if field_name in request.POST:
+        return (request.POST.get(field_name) or '').strip()
+    return (current_value or '').strip()
+
+
+def _save_grouped_billing_client_data(client_obj, client_data):
+    names = client_data['names']
+    if names != (client_obj.names or ''):
+        if Client.objects.filter(names=names).exclude(pk=client_obj.pk).exists():
+            raise ValueError('Ya existe un cliente con ese nombre o razón social.')
+        client_obj.names = names
+    if client_data.get('code'):
+        client_obj.code = client_data['code']
+    client_obj.save()
+
+    document_type_id = client_data.get('document_type')
+    document_number = client_data.get('document_number')
+    if document_type_id and document_number:
+        document = client_obj.clienttype_set.filter(document_type_id=document_type_id).first()
+        if document:
+            if document.document_number != document_number:
+                document.document_number = document_number
+                document.save(update_fields=['document_number'])
+        else:
+            ClientType.objects.create(
+                client=client_obj,
+                document_type_id=document_type_id,
+                document_number=document_number,
+            )
+
+    address_obj = client_obj.clientaddress_set.last()
+    if address_obj:
+        if (address_obj.address or '') != client_data['address']:
+            address_obj.address = client_data['address']
+            address_obj.save(update_fields=['address'])
+    else:
+        ClientAddress.objects.create(client=client_obj, address=client_data['address'])
+
+
+def issue_grouped_consignations(request):
+    if request.method != 'POST':
+        return JsonResponse({'status': False, 'message': 'Método no permitido'}, status=405)
+
+    document_type = (request.POST.get('voucher_type') or '').strip().upper()
+    if document_type not in ('F', 'B'):
+        return JsonResponse({'status': False, 'message': 'Seleccione Factura o Boleta.'}, status=400)
+
+    orders, subsidiary_obj, subsidiary_store_obj, error = _get_grouped_consignations(
+        request, request.POST.get('order_ids') or request.POST.get('ids')
+    )
+    if error:
+        return JsonResponse({'status': False, 'message': error}, status=400)
+
+    source_client = orders[0].client
+    posted_client_id = (request.POST.get('client_id') or '').strip()
+    client_obj = source_client
+    if posted_client_id:
+        try:
+            client_obj = Client.objects.get(pk=int(posted_client_id))
+        except (TypeError, ValueError, Client.DoesNotExist):
+            return JsonResponse({'status': False, 'message': 'El cliente seleccionado no existe.'}, status=400)
+
+    current_document_type = '06' if document_type == 'F' else '01'
+    current_document_number = ''
+    current_document = client_obj.clienttype_set.filter(document_type_id=current_document_type).first()
+    if current_document:
+        current_document_number = current_document.document_number or ''
+    current_address = ''
+    last_address = client_obj.clientaddress_set.last()
+    if last_address:
+        current_address = last_address.address or ''
+
+    client_data = {
+        'code': _posted_or_current(request, 'client_code', client_obj.code or ''),
+        'names': _posted_or_current(request, 'client_names', client_obj.names or ''),
+        'document_type': _posted_or_current(request, 'client_document_type', current_document_type),
+        'document_number': _posted_or_current(
+            request, 'client_document_number', current_document_number
+        ),
+        'address': _posted_or_current(request, 'client_address', current_address),
+    }
+    if not client_data['names']:
+        return JsonResponse({'status': False, 'message': 'Ingrese el nombre o razón social del cliente.'}, status=400)
+    if not client_data['address']:
+        return JsonResponse({'status': False, 'message': 'Ingrese la dirección del cliente.'}, status=400)
+
+    required_document_type = '06' if document_type == 'F' else '01'
+    required_label = 'RUC' if document_type == 'F' else 'DNI'
+    if client_data['document_type'] != required_document_type:
+        voucher_label = 'Factura' if document_type == 'F' else 'Boleta'
+        return JsonResponse(
+            {'status': False, 'message': f'Para {voucher_label} seleccione {required_label}.'},
+            status=400,
+        )
+    required_document = client_data['document_number']
+    if not required_document:
+        return JsonResponse(
+            {'status': False, 'message': f'Ingrese el {required_label} del cliente.'}, status=400
+        )
+
+    can_use_past = user_can_use_past_serial(request.user)
+    serials = get_active_voucher_serials(subsidiary_obj, document_type, include_past=can_use_past)
+    voucher_serial_obj = pick_voucher_serial(serials, document_type, request.POST.get('serial', ''))
+    if voucher_serial_obj is None:
+        return JsonResponse({'status': False, 'message': 'La serie seleccionada no está activa.'}, status=400)
+    if voucher_serial_obj.allows_past_date and not can_use_past:
+        return JsonResponse(
+            {'status': False, 'message': 'No tiene permisos para usar la serie de fecha pasada.'},
+            status=403,
+        )
+
+    issue_date_raw = (request.POST.get('issue_date') or '').strip()
+    try:
+        issue_date = (
+            datetime.strptime(issue_date_raw, '%Y-%m-%d').date()
+            if issue_date_raw else timezone.localdate()
+        )
+    except (TypeError, ValueError):
+        return JsonResponse({'status': False, 'message': 'La fecha de emisión no es válida.'}, status=400)
+
+    sunat_type = '1' if document_type == 'F' else '2'
+    full_serial = voucher_serial_obj.full_serial
+    last_bill = (
+        OrderBill.objects.filter(serial=full_serial, type=sunat_type)
+        .select_related('order')
+        .order_by('-n_receipt')
+        .first()
+    )
+    last_issue = last_bill.order.issue_date if last_bill and last_bill.order else None
+    min_date, max_date, allows_past = get_issue_date_limits(
+        voucher_serial_obj, timezone.localdate(), last_issue_date=last_issue
+    )
+    if issue_date < min_date or issue_date > max_date:
+        if allows_past:
+            message = (
+                f'La serie {full_serial} solo permite fechas entre '
+                f'{min_date.strftime("%d/%m/%Y")} y {max_date.strftime("%d/%m/%Y")}.'
+            )
+        else:
+            message = 'La serie normal solo permite emitir con la fecha de hoy.'
+        return JsonResponse({'status': False, 'message': message}, status=400)
+
+    serial_suffix = voucher_serial_obj.code
+    source_ids = [order.id for order in orders]
+    try:
+        with transaction.atomic():
+            # Bloquea la serie para que dos emisiones concurrentes no reutilicen
+            # el mismo correlativo.
+            VoucherSerial.objects.select_for_update().get(pk=voucher_serial_obj.pk)
+            if Order.objects.filter(
+                id__in=source_ids, operation_code__startswith=GROUPED_BILLING_MARKER
+            ).exists():
+                raise ValueError('Una o más consignaciones ya fueron facturadas.')
+            _save_grouped_billing_client_data(client_obj, client_data)
+            item_total = sum(
+                (
+                    detail.quantity_sold * detail.price_unit
+                    for source_order in orders
+                    for detail in source_order.orderdetail_set.all()
+                ),
+                decimal.Decimal(0),
+            )
+            correlative = get_new_correlative(serial_suffix, sunat_type)
+            way_to_pay = orders[0].way_to_pay_type or 'E'
+            if any(order.way_to_pay_type == 'C' for order in orders):
+                way_to_pay = 'C'
+
+            order_obj = Order.objects.create(
+                type='V',
+                client=client_obj,
+                user=request.user,
+                total=item_total,
+                status='P',
+                subsidiary_store=subsidiary_store_obj,
+                correlative_sale=get_correlative_order(subsidiary_obj, 'V'),
+                subsidiary=subsidiary_obj,
+                create_at=utc_to_local(datetime.now()),
+                correlative=str(correlative),
+                way_to_pay_type=way_to_pay,
+                voucher_type=document_type,
+                pay_condition=orders[0].pay_condition or '',
+                issue_date=issue_date,
+                order_sale_quotation=orders[0],
+                observation='Facturación agrupada de consignaciones: {}'.format(
+                    ', '.join(f'#{pk}' for pk in source_ids)
+                )[:200],
+            )
+            order_obj.operation_code = f'{GROUPED_BILLING_MARKER}{order_obj.id}'
+            order_obj.save(update_fields=['operation_code'])
+
+            for source_order in orders:
+                for detail in source_order.orderdetail_set.all():
+                    OrderDetail.objects.create(
+                        order=order_obj,
+                        product=detail.product,
+                        quantity_sold=detail.quantity_sold,
+                        price_unit=detail.price_unit,
+                        unit=detail.unit,
+                        commentary=detail.commentary,
+                        status='V',
+                    )
+                for fee in source_order.paymentfees_set.all():
+                    PaymentFees.objects.create(
+                        date=fee.date,
+                        order=order_obj,
+                        amount=fee.amount,
+                    )
+
+            client_override = {
+                'names': client_data['names'],
+                'address': client_data['address'],
+                'document_number': required_document,
+            }
+            if document_type == 'F':
+                result = send_bill_4_fact(
+                    order_obj.id, serial_suffix=serial_suffix, client_override=client_override
+                )
+            else:
+                result = send_receipt_4_fact(
+                    order_obj.id, serial_suffix=serial_suffix, client_override=client_override
+                )
+
+            if not result.get('success'):
+                error_message = (
+                    result.get('errors')
+                    or result.get('error')
+                    or result.get('message')
+                    or 'No se pudo emitir el comprobante electrónico.'
+                )
+                raise ValueError(str(error_message))
+
+            OrderBill.objects.create(
+                order=order_obj,
+                serial=result.get('serie') or full_serial,
+                type=result.get('tipo_de_comprobante') or sunat_type,
+                user=request.user,
+                n_receipt=result.get('numero') or correlative,
+                status='E',
+                created_at=order_obj.create_at,
+                invoice_id=result.get('operationId') or 0,
+            )
+            Order.objects.filter(id__in=source_ids).update(
+                operation_code=f'{GROUPED_BILLING_MARKER}{order_obj.id}',
+                status='C',
+            )
+    except Exception as exc:
+        return JsonResponse(
+            {'status': False, 'message': f'No se pudo emitir el comprobante: {exc}'},
+            status=HTTPStatus.INTERNAL_SERVER_ERROR,
+        )
+
+    document_number = f'{full_serial}-{str(result.get("numero") or correlative).zfill(8)}'
+    return JsonResponse({
+        'status': True,
+        'message': f'Comprobante {document_number} emitido correctamente.',
+        'document': document_number,
+        'order_id': order_obj.id,
+        'print_url': reverse('sales:print_order_bill', args=[order_obj.id, 'true']),
+    })
+
+
+def _get_optimized_report_orders(order_set):
+    """Carga de una sola vez las relaciones usadas por el reporte de ventas."""
+    if not hasattr(order_set, 'select_related'):
+        return order_set
+    return order_set.select_related(
+        'client', 'user', 'subsidiary', 'guide', 'orderbill',
+    ).prefetch_related(
+        Prefetch(
+            'orderdetail_set',
+            queryset=OrderDetail.objects.select_related('product', 'unit'),
+        ),
+        'cashflow_set',
+        Prefetch(
+            'creditnote_set',
+            queryset=CreditNote.objects.prefetch_related('creditnotedetail_set'),
+        ),
+        Prefetch(
+            'user__worker_set',
+            queryset=Worker.objects.order_by('id').select_related('employee'),
+        ),
+    )
+
+
+def _grouped_billing_order_id(operation_code):
+    code = operation_code or ''
+    if not code.startswith(GROUPED_BILLING_MARKER):
+        return None
+    try:
+        return int(code[len(GROUPED_BILLING_MARKER):])
+    except (TypeError, ValueError):
+        return None
+
+
+def _grouped_bills_by_source_marker(order_set):
+    grouped_ids = []
+    for order in order_set:
+        grouped_id = _grouped_billing_order_id(getattr(order, 'operation_code', None))
+        if grouped_id and grouped_id != order.id:
+            grouped_ids.append(grouped_id)
+    if not grouped_ids:
+        return {}
+
+    billed_map = {}
+    billed_orders = Order.objects.filter(id__in=set(grouped_ids)).select_related('orderbill')
+    for billed in billed_orders:
+        bill = getattr(billed, 'orderbill', None)
+        if not bill:
+            continue
+        type_label = 'FACTURA' if bill.type == '1' else 'BOLETA' if bill.type == '2' else billed.get_voucher_type_display()
+        billed_map[billed.id] = {
+            'order_id': billed.id,
+            'type_bill': type_label,
+            'serial': bill.serial or '',
+            'number': bill.n_receipt or 0,
+            'document': '{}-{}'.format(bill.serial or '', str(bill.n_receipt or 0).zfill(8)),
+        }
+    return billed_map
+
+
 def get_dict_order_queries(order_set, start_date, end_date, is_pdf=False, is_unit=False):
+    order_set = list(_get_optimized_report_orders(order_set))
+    grouped_bills = _grouped_bills_by_source_marker(order_set)
     dictionary = []
-    sum = 0
+    total_sum = 0
     sum_bills = 0
     sum_receipts = 0
     sum_tickets = 0
@@ -1830,40 +2337,41 @@ def get_dict_order_queries(order_set, start_date, end_date, is_pdf=False, is_uni
 
     for o in order_set:
 
-        _sum_total_multiply = round(decimal.Decimal(0), 2)
+        cash_flows = list(o.cashflow_set.all())
+        if cash_flows and cash_flows[0].cash_id:
+            cash_id = cash_flows[0].cash_id
 
-        cash_flow_set = CashFlow.objects.filter(order_id=o.id)
-        if cash_flow_set.exists():
-            cash_flow_obj = cash_flow_set.first()
-            cash_id = cash_flow_obj.cash.id
-
-        _order_detail = o.orderdetail_set.all()
-        order_bill_obj = ''
+        _order_detail = list(o.orderdetail_set.all())
+        total_order = sum((d.multiply() for d in _order_detail), decimal.Decimal(0))
+        order_bill_obj = getattr(o, 'orderbill', None)
         serial_bill = ''
         correlative_bill = ''
         type_bill = 'CONSIGNACIÓN'
-        order_bill_set = OrderBill.objects.filter(order=o.id)
 
-        if order_bill_set.exists():
-            order_bill_obj = order_bill_set.first()
+        if order_bill_obj and order_bill_obj.type == '1':
+            type_bill = 'FACTURA'
+            serial_bill = order_bill_obj.serial
+            correlative_bill = order_bill_obj.n_receipt
+        elif order_bill_obj and order_bill_obj.type == '2':
+            type_bill = 'BOLETA'
+            serial_bill = order_bill_obj.serial
+            correlative_bill = order_bill_obj.n_receipt
 
-            if order_bill_obj.type == '1':
-                type_bill = 'FACTURA'
-                serial_bill = order_bill_obj.serial
-                correlative_bill = order_bill_obj.n_receipt
-            elif order_bill_obj.type == '2':
-                type_bill = 'BOLETA'
-                serial_bill = order_bill_obj.serial
-                correlative_bill = order_bill_obj.n_receipt
+        grouped_bill = None
+        grouped_id = _grouped_billing_order_id(o.operation_code)
+        if grouped_id and grouped_id != o.id:
+            grouped_bill = grouped_bills.get(grouped_id)
+            if grouped_bill:
+                type_bill = grouped_bill['type_bill']
 
         note_serial = None
         note_number = None
         note_pdf = None
 
-        fully_returned = is_order_fully_returned(o)
+        credit_note_set = list(o.creditnote_set.all())
+        fully_returned = is_order_fully_returned(o, _order_detail, credit_note_set)
 
         credit_notes_data = []
-        credit_note_set = CreditNote.objects.filter(order=o)
 
         # credit_note_set = CreditNote.objects.filter(order=o)
         # if credit_note_set.exists():
@@ -1890,11 +2398,13 @@ def get_dict_order_queries(order_set, start_date, end_date, is_pdf=False, is_uni
             'id': o.id,
             # 'status': o.get_status_display(),
             'client': o.client,
+            'client_id': o.client_id,
+            'client_name': str(o.client) if o.client else '',
             'user': o.user,
             'total': 0,
-            'subsidiary': o.subsidiary.name,
+            'subsidiary': o.subsidiary.name if o.subsidiary else '',
             'create_at': o.create_at,
-            'serial': o.subsidiary.serial,
+            'serial': o.subsidiary.serial if o.subsidiary else '',
             'correlative_sale': o.correlative_sale,
             'order_bill': order_bill_obj,
             'serial_bill': serial_bill,
@@ -1903,9 +2413,21 @@ def get_dict_order_queries(order_set, start_date, end_date, is_pdf=False, is_uni
             'type': o.get_type_display(),
             'status': o.status,
             'type_bill': type_bill,
+            'voucher_type': o.voucher_type,
+            'pay_condition': o.pay_condition or '',
+            'issue_date': o.issue_date,
+            'grouped_billed': bool(grouped_bill),
+            'grouped_document': grouped_bill['document'] if grouped_bill else '',
+            'grouped_order_id': grouped_bill['order_id'] if grouped_bill else None,
+            'selectable': (
+                o.voucher_type == 'T'
+                and o.status not in ('A', 'C')
+                and type_bill == 'CONSIGNACIÓN'
+                and not grouped_bill
+            ),
             'cash_id': cash_id,
             'way_to_pay': o.way_to_pay_type,
-            'details': _order_detail.count(),
+            'details': len(_order_detail),
             # 'note_serial': note_serial,
             # 'note_number': note_number,
             # 'note_pdf': note_pdf,
@@ -1922,93 +2444,66 @@ def get_dict_order_queries(order_set, start_date, end_date, is_pdf=False, is_uni
                 'quantity_sold': d.quantity_sold,
                 'price_unit': d.price_unit,
                 'multiply': d.multiply,
-                'comentary': d.commentary.upper()
+                'comentary': (d.commentary or '').upper()
             }
-            _sum_total_multiply += d.multiply()
-
             order.get('order_detail_set').append(order_detail)
 
-        # sum = sum + _sum_total_multiply
+        if o.status != 'A' and not grouped_bill:
+            total_sum = total_sum + total_order
 
-        if o.status != 'A':
+            total_bills = decimal.Decimal(0)
+            total_receipts = decimal.Decimal(0)
+            total_tickets = decimal.Decimal(0)
 
-            sum = sum + o.sum_total_details()
-
-            if order_bill_set.exists():
-                order_bill_obj = order_bill_set.first()
-                if order_bill_obj.type == '1':
-                    sum_bills = sum_bills + o.sum_total_details()
-                elif order_bill_obj.type == '2':
-                    sum_receipts = sum_receipts + o.sum_total_details()
+            if order_bill_obj and order_bill_obj.type == '1':
+                sum_bills = sum_bills + total_order
+                total_bills = total_order
+            elif order_bill_obj and order_bill_obj.type == '2':
+                sum_receipts = sum_receipts + total_order
+                total_receipts = total_order
             else:
-                sum_tickets += o.sum_total_details()
-
-            key = o.user.id
-            total_bills = 0
-            total_receipts = 0
-            total_tickets = 0
+                sum_tickets += total_order
+                total_tickets = total_order
 
             if o.way_to_pay_type == 'E':
-                total_cash = total_cash + o.sum_total_details()
+                total_cash = total_cash + total_order
             elif o.way_to_pay_type == 'D':
-                total_deposit = total_deposit + o.sum_total_details()
+                total_deposit = total_deposit + total_order
             elif o.way_to_pay_type == 'C':
-                total_credit = total_credit + o.sum_total_details()
+                total_credit = total_credit + total_order
 
+            key = o.user_id
             if key in user_dict:
-
-                user = user_dict[key]
-                old_total = user.get('total_sold')
-                old_total_bills = user.get('total_bills')
-                old_total_receipts = user.get('total_receipts')
-                old_total_tickets = user.get('total_tickets')
-
-                order_bill_set = OrderBill.objects.filter(order=o.id)
-
-                if order_bill_set.exists():
-                    order_bill_obj = order_bill_set.first()
-                    if order_bill_obj.type == '1':
-                        total_bills = o.sum_total_details()
-                    elif order_bill_obj.type == '2':
-                        total_receipts = o.sum_total_details()
-                else:
-                    total_tickets = o.sum_total_details()
-
-                user_dict[key]['total_bills'] = old_total_bills + total_bills
-                user_dict[key]['total_receipts'] = old_total_receipts + total_receipts
-                user_dict[key]['total_tickets'] = old_total_tickets + total_tickets
-                user_dict[key]['total_sold'] = old_total + o.sum_total_details()
-
+                user_dict[key]['total_bills'] += total_bills
+                user_dict[key]['total_receipts'] += total_receipts
+                user_dict[key]['total_tickets'] += total_tickets
+                user_dict[key]['total_sold'] += total_order
             else:
-
-                if order_bill_set.exists():
-                    order_bill_obj = order_bill_set.first()
-                    if order_bill_obj.type == '1':
-                        total_bills = o.sum_total_details()
-                    elif order_bill_obj.type == '2':
-                        total_receipts = o.sum_total_details()
-                else:
-                    total_tickets = o.sum_total_details()
-
+                workers = list(o.user.worker_set.all())
+                last_worker = workers[-1] if workers else None
+                user_names = (
+                    last_worker.employee.names
+                    if last_worker and last_worker.employee
+                    else (o.user.get_full_name() or o.user.username)
+                )
                 user_dict[key] = {
-                    'user_id': o.user.id,
-                    'user_names': o.user.worker_set.last().employee.names,
-                    'total_sold': round(decimal.Decimal(o.sum_total_details()), 2),
-                    'total_bills': round(decimal.Decimal(total_bills), 2),
-                    'total_receipts': round(decimal.Decimal(total_receipts), 2),
-                    'total_tickets': round(decimal.Decimal(total_tickets), 2),
+                    'user_id': o.user_id,
+                    'user_names': user_names,
+                    'total_sold': round(total_order, 2),
+                    'total_bills': round(total_bills, 2),
+                    'total_receipts': round(total_receipts, 2),
+                    'total_tickets': round(total_tickets, 2),
                 }
-            # print(user_dict)
-        order['total'] = decimal.Decimal(o.sum_total_details()).quantize(decimal.Decimal('0.0'),
-                                                                         rounding=decimal.ROUND_HALF_EVEN)
-        # product_detail_obj.price_sale.quantize(decimal.Decimal('0.00'), rounding=decimal.ROUND_HALF_EVEN)
+
+        order['total'] = decimal.Decimal(total_order).quantize(decimal.Decimal('0.0'),
+                                                              rounding=decimal.ROUND_HALF_EVEN)
 
         dictionary.append(order)
 
     tpl = loader.get_template('sales/order_sales_grid_list.html')
     context = ({
         'dictionary': dictionary,
-        'sum': sum,
+        'sum': total_sum,
         'sum_bills': round(decimal.Decimal(sum_bills), 2),
         'sum_receipts': round(decimal.Decimal(sum_receipts), 2),
         'sum_tickets': round(decimal.Decimal(sum_tickets), 2),
@@ -2026,25 +2521,31 @@ def get_dict_order_queries(order_set, start_date, end_date, is_pdf=False, is_uni
     return tpl.render(context)
 
 
-def is_order_fully_returned(order):
+def is_order_fully_returned(order, details=None, credit_notes=None):
     """
     Retorna True si todos los detalles de la orden han sido devueltos completamente.
+
+    ``details`` y ``credit_notes`` son opcionales; el reporte los pasa ya
+    cargados para evitar consultas por producto.
     """
-    for detail in order.orderdetail_set.all():
-        # Total vendido
-        quantity_sold = detail.quantity_sold
+    if details is None:
+        details = order.orderdetail_set.select_related('product', 'unit').all()
+    if credit_notes is None:
+        credit_notes = order.creditnote_set.prefetch_related('creditnotedetail_set').all()
 
-        # Total devuelto (suma de todas las cantidades de notas de crédito con el mismo producto y orden)
-        total_returned = CreditNoteDetail.objects.filter(
-            credit_note__order=order,
-            product=detail.product,
-            unit=detail.unit
-        ).aggregate(total=Sum('quantity'))['total'] or 0
+    returned_by_item = {}
+    for credit_note in credit_notes:
+        for credit_detail in credit_note.creditnotedetail_set.all():
+            key = (credit_detail.product_id, credit_detail.unit_id)
+            returned_by_item[key] = returned_by_item.get(key, decimal.Decimal(0)) + (
+                credit_detail.quantity or decimal.Decimal(0)
+            )
 
-        if total_returned < quantity_sold:
-            return False  # Si algún detalle no ha sido totalmente devuelto
-
-    return True  # Todos los detalles fueron devueltos completamente
+    for detail in details:
+        key = (detail.product_id, detail.unit_id)
+        if returned_by_item.get(key, decimal.Decimal(0)) < detail.quantity_sold:
+            return False
+    return True
 
 
 
@@ -2869,7 +3370,8 @@ def order_list(request):
         mydate = datetime.now()
         formatdate = mydate.strftime("%Y-%m-%d")
 
-        clients = Client.objects.filter(clientassociate__subsidiary=subsidiary_obj)
+        # Todos los clientes visibles en ambas sedes (sin restricción por asociado)
+        clients = Client.objects.all().order_by('names')
 
         return render(request, 'sales/account_status_list.html', {
             'clients': clients,
@@ -7129,37 +7631,55 @@ def recalculate(request):
         }, status=HTTPStatus.OK)
 
 
+def _serialize_client_for_sale(c):
+    ct = c.clienttype_set.select_related('document_type').last()
+    last_address = c.clientaddress_set.select_related('district').last()
+    address_dict = [{
+        'id': cd.id,
+        'address': cd.address,
+        'district': cd.district.description if cd.district else '-',
+        'reference': cd.reference
+    } for cd in c.clientaddress_set.all()]
+    return {
+        'id': c.id,
+        'code': c.code or '',
+        'names': c.names or '',
+        'number_document': ct.document_number if ct and ct.document_number else '',
+        'typeDocument': ct.document_type.short_description if ct and ct.document_type else '',
+        'typeDocumentId': str(ct.document_type_id) if ct and ct.document_type_id else '',
+        'address': address_dict,
+        'last_address': last_address.address if last_address and last_address.address else '-'
+    }
+
+
 def get_client_search(request):
     if request.method == 'GET':
-        search = request.GET.get('search')
+        search = request.GET.get('search', '').strip()
         client = []
         if search:
-            client_set = Client.objects.filter(names__icontains=search)
+            client_set = Client.objects.filter(names__icontains=search).prefetch_related(
+                'clienttype_set__document_type', 'clientaddress_set__district'
+            )[:20]
             for c in client_set:
-                client_address_set = c.clientaddress_set.all()
-                if client_address_set.exists():
-                    address_dict = [{
-                        'id': cd.id,
-                        'address': cd.address,
-                        'district': cd.district.description if cd.district else '-',
-                        'reference': cd.reference
-                    } for cd in client_address_set]
-                else:
-                    address_dict = []
-
-                client.append({
-                    'id': c.id,
-                    'names': c.names,
-                    'number_document': c.clienttype_set.last().document_number,
-                    'typeDocument': c.clienttype_set.last().document_type.short_description,
-                    'address': address_dict,
-                    'last_address': c.clientaddress_set.last().address if c.clientaddress_set.last() else '-'
-                })
+                client.append(_serialize_client_for_sale(c))
 
         return JsonResponse({
             'status': True,
             'client': client
         })
+
+
+def get_client_by_code(request):
+    if request.method == 'GET':
+        code = (request.GET.get('code') or '').strip()
+        if not code:
+            return JsonResponse({'status': False, 'message': 'Ingrese un código.'}, status=400)
+        c = Client.objects.filter(code__iexact=code).prefetch_related(
+            'clienttype_set__document_type', 'clientaddress_set__district'
+        ).first()
+        if c is None:
+            return JsonResponse({'status': False, 'message': 'No se encontró cliente con el código ingresado.'}, status=404)
+        return JsonResponse({'status': True, 'client': _serialize_client_for_sale(c)})
 
 
 def get_correlative_by_type(request):
@@ -7330,7 +7850,11 @@ def save_order(request):
                 return JsonResponse({'error': date_error}, status=HTTPStatus.BAD_REQUEST)
 
         detail = json.loads(request.POST.get('detail', ''))
-        credit = json.loads(request.POST.get('credit', ''))
+        credit_raw = request.POST.get('credit', '[]')
+        try:
+            credit = json.loads(credit_raw) if credit_raw else []
+        except Exception:
+            credit = []
         _date = utc_to_local(datetime.now())
 
         order_obj = Order(
@@ -7448,9 +7972,16 @@ def save_order(request):
             cash_flow_obj.save()
 
         elif _type_payment == 'C':
-            for c in credit:
-                PaymentFees.objects.create(date=c['date'], order=order_obj,
-                                           amount=decimal.Decimal(c['amount']))
+            # Crédito: se permite registrar sin condición/cuotas de pago.
+            for c in (credit or []):
+                c_date = c.get('date') if isinstance(c, dict) else None
+                c_amount = c.get('amount') if isinstance(c, dict) else None
+                if c_date and c_amount not in (None, '', '0', '0.00'):
+                    PaymentFees.objects.create(
+                        date=c_date,
+                        order=order_obj,
+                        amount=decimal.Decimal(str(c_amount))
+                    )
         msg_sunat = None
         sunat_pdf = None
         if voucher_type == 'F':

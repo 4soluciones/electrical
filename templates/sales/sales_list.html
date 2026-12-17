@@ -342,25 +342,106 @@
         document.querySelectorAll('.check-search').forEach(radio => {
             radio.addEventListener('change', function () {
                 if (this.checked) {
+                    $('.row.for-document, .row.for-name, .row.for-code').addClass('d-none');
+                    $('#client_id').val('');
+
                     if (this.value === 'document') {
-                        console.log('Acción para búsqueda por documento');
                         $('.row.for-document').removeClass('d-none');
-                        $('.row.for-name').addClass('d-none');
                         $('#client_name').val('');
                         $('#client_address').val('');
                         $('#document_number_client').val('').focus();
-                        $('#client_id').val('');
                     } else if (this.value === 'name') {
-                        console.log('Acción para búsqueda por nombre');
                         $('.row.for-name').removeClass('d-none');
-                        $('.row.for-document').addClass('d-none');
                         $('#person_address').val('');
                         $('#person-names').val('').focus();
-                        $('#client_id').val('');
+                    } else if (this.value === 'code') {
+                        $('.row.for-code').removeClass('d-none');
+                        $('#client_code_search').val('').focus();
+                        $('#client_code_document').val('');
+                        $('#client_code_name').val('');
+                        $('#client_code_address').val('');
                     }
                 }
             });
         });
+
+        function applyClientToSale(client) {
+            const docType = client.typeDocumentId || '00';
+            $('#client_id').val(client.id || '');
+            $('#document_type_client').val(docType);
+            sessionStorage.setItem('document', docType);
+            $('#document_number_client').val(client.number_document || '');
+            $('#client_name').val(client.names || '');
+            $('#client_address').val(client.last_address || '');
+
+            // Keep "Por nombre" fields in sync
+            $('#person-names').val(client.names || '');
+            $('#person_address').val(client.last_address || '');
+
+            // Keep "Por código" fields in sync
+            $('#client_code_search').val(client.code || $('#client_code_search').val());
+            $('#client_code_document').val(client.number_document || '-');
+            $('#client_code_name').val(client.names || '-');
+            $('#client_code_address').val(client.last_address || '-');
+        }
+
+        function applyCreditConsignmentDefaults() {
+            // Tipo de documento: CONSIGNACIÓN (T)
+            $('#type_bill_document').val('T').trigger('change');
+
+            // Formato PDF: TICKET (formato T en la vista de impresión)
+            $('#format_pdf').val('T');
+
+            // Imprimir series: SI
+            $('#print_series').val('True');
+
+            // Pago: CREDITO
+            $('#transaction_payment_type').val('C').trigger('change');
+        }
+
+        window.searchClientByCode = function () {
+            const code = ($('#client_code_search').val() || '').trim();
+            if (!code) {
+                toastr.warning('Ingrese un código de cliente.', 'Dato requerido');
+                $('#client_code_search').focus();
+                return;
+            }
+            $('#btn-search-client-code').prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i>');
+            $.ajax({
+                url: '/sales/get_client_by_code/',
+                type: 'GET',
+                dataType: 'json',
+                data: { 'code': code },
+                success: function (response) {
+                    if (response.status && response.client) {
+                        applyClientToSale(response.client);
+                        applyCreditConsignmentDefaults();
+                        toastr.success('Cliente cargado correctamente.', 'Listo');
+                    } else {
+                        toastr.error(response.message || 'No se encontró el cliente.', 'Búsqueda');
+                    }
+                },
+                error: function (xhr) {
+                    const msg = (xhr.responseJSON && (xhr.responseJSON.message || xhr.responseJSON.error))
+                        ? (xhr.responseJSON.message || xhr.responseJSON.error)
+                        : 'No se pudo buscar el cliente por código.';
+                    toastr.error(msg, 'Error');
+                },
+                complete: function () {
+                    $('#btn-search-client-code').prop('disabled', false).html('<i class="fas fa-search"></i>');
+                }
+            });
+        };
+
+        // Enter en el input de código (respaldo además del onkeydown inline)
+        $(document).on('keypress', '#client_code_search', function (e) {
+            if (e.which === 13) {
+                e.preventDefault();
+                searchClientByCode();
+            }
+        });
+
+
 
         new Autocomplete('#autocomplete-client', {
             search: input => {
@@ -400,18 +481,20 @@
             getResultValue: result => result.names,
             onSubmit: result => {
                 if (result) {
-                    let client_id = result.id;
-                    $('#client_id').val(client_id);
-                    $('#client_name').val(result.names);
-                    $('#person_address').val(result.last_address);
-
+                    applyClientToSale({
+                        id: result.id,
+                        code: result.code || '',
+                        names: result.names || '',
+                        number_document: result.number_document || '',
+                        typeDocumentId: result.typeDocumentId || '',
+                        last_address: result.last_address || ''
+                    });
                 } else {
-                    toastr.warning('Seleccione un cliente valido', 'Error de llenado');
-                    return false;
+                    $('#person_address').val('');
+                    $('#client_id').val('');
                 }
 
-            }
-        });
+            },        });
 
 
         $('#btn-voucher-order').on('click', function (e) {
@@ -1058,10 +1141,7 @@
                 }
             }*/
             if (_transaction_payment_type.val() === 'C') {
-                if (hasRowDetailsCredits() === false) {
-                    toastr.warning('Registre las cuotas de pago y la condición de pago', 'Mensaje');
-                    return false
-                }
+                // Crédito: se permite guardar sin condición de pago ni cuotas.
             }
             if (hasRowDetails() === false) {
                 toastr.warning('¡SELECIONE LOS PRODUCTOS!', 'Mensaje');

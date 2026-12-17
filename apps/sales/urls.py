@@ -46,6 +46,10 @@ urlpatterns = [
     path('generate_invoice/', generate_invoice, name='generate_invoice'),
     path('get_sales_by_subsidiary_store/', get_sales_by_subsidiary_store,
          name='get_sales_by_subsidiary_store'),
+    path('modal_grouped_consignment_billing/', login_required(get_grouped_consignment_billing_modal),
+         name='modal_grouped_consignment_billing'),
+    path('issue_grouped_consignment_billing/', login_required(issue_grouped_consignations),
+         name='issue_grouped_consignment_billing'),
     path('get_products_by_subsidiary/', get_products_by_subsidiary, name='get_products_by_subsidiary'),
     path('subsidiaries/', login_required(subsidiary_panel), name='subsidiary_panel'),
     path('subsidiary_save/', login_required(subsidiary_save), name='subsidiary_save'),
@@ -235,6 +239,7 @@ urlpatterns = [
 
     # SEARCH CLIENT
     path('get_client_search/', login_required(get_client_search), name='get_client_search'),
+    path('get_client_by_code/', login_required(get_client_by_code), name='get_client_by_code'),
 
     path('get_correlative_by_type/', login_required(get_correlative_by_type), name='get_correlative_by_type'),
 

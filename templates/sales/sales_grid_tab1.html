@@ -98,20 +98,27 @@
                     <span class="text-uppercase">Información Cliente</span> (Seleccione Búsqueda)
                 </legend>
                 <div class="row mt-0 mb-2 ml-1">
-                    <div class="form-check col-sm-3">
+                    <div class="form-check col-sm-4 col-md-3 mb-1">
                         <input type="radio" class="form-check-input check-search" id="checkSearchDoc"
                                name="check-search"
                                value="document" checked>
                         <label class="form-check-label font-italic" for="checkSearchDoc" style="font-size: 11px">Por Documento (Búsqueda
                             Reniec)</label>
                     </div>
-                    <div class="form-check col-sm-3 text-right">
+                    <div class="form-check col-sm-4 col-md-3 mb-1">
                         <input type="radio" class="form-check-input check-search" id="checkSearchName"
                                name="check-search"
                                value="name">
                         <label class="form-check-label font-italic" for="checkSearchName" style="font-size: 11px">Por Nombre</label>
                     </div>
+                    <div class="form-check col-sm-4 col-md-3 mb-1">
+                        <input type="radio" class="form-check-input check-search" id="checkSearchCode"
+                               name="check-search"
+                               value="code">
+                        <label class="form-check-label font-italic" for="checkSearchCode" style="font-size: 11px">Por Código</label>
+                    </div>
                 </div>
+
                 <div class="row mt-0 ml-0 mr-2 for-document">
                     <div class="col-md-1 text-uppercase small pl-1 pr-1">
                         <label class="mb-1 text-center" for="document_type_client" style="font-size: 10px">Tipo
@@ -157,7 +164,7 @@
                 </div>
                 <div class="row mt-0 ml-0 mr-2 for-name d-none">
                     <div class="col-md-5 text-uppercase small pl-1 pr-0">
-                        <label class="mb-1 text-center" for="client_name" style="font-size: 10px">Cliente -
+                        <label class="mb-1 text-center" for="person-names" style="font-size: 10px">Cliente -
                             Nombres/Razón social:</label>
                         <div id="autocomplete-client" class="autocomplete">
                             <input class="form-control form-control-sm autocomplete-input"
@@ -179,6 +186,38 @@
                                name="person-address" readonly>
                     </div>
                 </div>
+                <div class="row mt-0 ml-0 mr-2 for-code d-none">
+                    <div class="col-md-3 col-sm-6 text-uppercase small pl-1 pr-1">
+                        <label class="mb-1 text-center" for="client_code_search" style="font-size: 10px">Código del cliente:</label>
+                        <div class="input-group input-group-sm">
+                            <input type="text"
+                                   class="form-control form-control-sm text-uppercase"
+                                   id="client_code_search"
+                                   name="client_code_search"
+                                   autocomplete="off"
+                                   placeholder="Ingrese código y Enter..."
+                                   onkeydown="if(event.key === 'Enter'){event.preventDefault(); searchClientByCode();}">
+                            <div class="input-group-append">
+                                <button class="btn btn-outline-primary" type="button" id="btn-search-client-code" title="Buscar por código" onclick="searchClientByCode()">
+                                    <i class="fas fa-search"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-sm-6 text-uppercase small pl-1 pr-1">
+                        <label class="mb-1 text-center" for="client_code_document" style="font-size: 10px">Documento:</label>
+                        <input type="text" class="form-control form-control-sm text-uppercase" id="client_code_document" readonly placeholder="-">
+                    </div>
+                    <div class="col-md-3 col-sm-6 text-uppercase small pl-1 pr-1">
+                        <label class="mb-1 text-center" for="client_code_name" style="font-size: 10px">Nombre / Razón social:</label>
+                        <input type="text" class="form-control form-control-sm text-uppercase" id="client_code_name" readonly placeholder="-">
+                    </div>
+                    <div class="col-md-3 col-sm-6 text-uppercase small pl-1 pr-0">
+                        <label class="mb-1 text-center" for="client_code_address" style="font-size: 10px">Dirección:</label>
+                        <input type="text" class="form-control form-control-sm text-uppercase" id="client_code_address" readonly placeholder="-">
+                    </div>
+                </div>
+
                 {#            <div class="card-body p-1 ">#}
                 {#                <table class="table table-sm text-uppercase small align-right"#}
                 {#                       style="width: 100%">#}
@@ -385,41 +424,17 @@
                             </div>
                         </div>
                         <div class="row col-sm-12 m-0 p-0" id="credit" style="display: none">
-                            <div class="col-sm-3 pl-1 pr-0">
-                                <label for="pay_condition" class="mb-0 text-uppercase">Condición de
-                                    pago</label>
-                                <div class="input-group input-group-sm">
-                                    <div class="input-group-prepend">
-                                        <span class="input-group-text">A</span>
-                                    </div>
-                                    <input type="number" class="form-control text-center" id="condition_days"
-                                           name="condition_days"
-                                           aria-label="Amount (to the nearest dollar)">
-                                    <div class="input-group-append">
-                                        <span class="input-group-text">Días</span>
-                                    </div>
+                            <div class="col-sm-12 pl-1 pr-0">
+                                <div class="alert alert-info py-2 px-3 mb-2 small" style="font-size: 12px;">
+                                    <i class="fas fa-info-circle mr-1"></i>
+                                    Venta a <strong>crédito</strong>: se registrará sin condición de pago.
                                 </div>
-                            </div>
-                            <div class="col-sm-2 pl-1 pr-0 text-center">
-                                <label for="btn-add-detail" class="mb-0 text-center text-white"> Boton de Pago </label>
-                                <button id="btn-add-detail" class="btn btn-sm btn-secondary"
-                                        type="button"
-                                        onclick="AddDetailsCredit()">
-                                    Agregar
-                                </button>
-                            </div>
-                            <div class="col-sm-7 pl-1 pr-0">
-                                <input type="hidden" class="form-control form-control-sm text-right"
-                                       id="amount-credit-total" name="amount-credit-total" value="0.00"
-                                       readonly>
-                                <div class="card-body mt-3 p-0">
-                                    <table class="bg-light table-sm " id="id-table-credit"
-                                           style="width: 100%;">
-                                        <tbody id="credit_details"></tbody>
-                                    </table>
-                                </div>
+                                <input type="hidden" id="condition_days" name="condition_days" value="0">
+                                <input type="hidden" id="amount-credit-total" name="amount-credit-total" value="0.00">
+                                <table class="d-none" id="id-table-credit"><tbody id="credit_details"></tbody></table>
                             </div>
                         </div>
+
                     </div>
                     {#                <div class="col-md-1 text-uppercase small pl-1 pr-1">#}
                     {#                    <label for="id_serie" class="mb-0">Serie</label>#}

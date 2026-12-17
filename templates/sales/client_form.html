@@ -1,82 +1,108 @@
-<table class="table table-sm table-borderless small font-weight-bolder text-uppercase">
-    <tbody>
-    <tr>
-        <th scope="row" style="width: 40%;">
-            <label for="surnames">Tipo de documento</label>
-        </th>
-        <td>
-            <select id="document_type" name="document_type" class="form-control"
-                    style="font-size: .9375rem;">
-                {% for type in document_types %}
-                    <option value="{{ type.id }}">{{ type.description }}</option>
-                {% endfor %}
-            </select>
-        </td>
-    </tr>
-    <tr>
-        <th scope="row">
-            <label for="document_number">Nº de Documento</label>
-        </th>
-        <td>
-            <input type="text" class="form-control" id="document_number" name="document_number"
-                   autocomplete="off">
-            <input type="hidden" id="operation" name="operation" value="N">
-            <input type="hidden" id="client_id" name="client_id" value="0">
-        </td>
-    </tr>
-    <tr>
-        <th scope="row">
-            <label for="names">Nombres</label>
-        </th>
-        <td>
-            <input type="text" class="form-control" name="names" id="names">
-        </td>
-    </tr>
-    <tr>
-        <th scope="row">
-            <label for="phone">Telefono</label>
-        </th>
-        <td>
-            <input type="text" class="form-control" name="phone" id="phone">
-        </td>
-    </tr>
-    <tr>
-        <th scope="row">
-            <label for="email">E-mail</label>
-        </th>
-        <td>
-            <input type="text" class="form-control" name="email" id="email">
-        </td>
-    </tr>
-    <tr>
-        <th scope="row">
-            <label for="address">Direccion</label>
-        </th>
-        <td>
-            <input type="text" class="form-control" name="address" id="address">
-        </td>
-    </tr>
-    <tr>
-        <th scope="row">
-            <label for="id_district">Distritos</label>
-        </th>
-        <td>
-            <select id="id_district" name="id_district" class="form-control">
-                <option value="0">SELECCIONAR</option>
-                {% for district in districts %}
-                    <option value="{{ district.id }}">{{ district.description }}</option>
-                {% endfor %}
-            </select>
-        </td>
-    </tr>
-    <tr>
-        <th scope="row">
-            <label for="reference">Referencia</label>
-        </th>
-        <td>
-            <input type="text" class="form-control" name="reference" id="reference">
+{% load static %}
+<div class="client-form">
+    <input type="hidden" id="operation" name="operation" value="N">
+    <input type="hidden" id="client_id" name="client_id" value="0">
 
-        </td>
-    </tr>
-    </tbody>
-</table>
+    <div class="form-section">
+        <div class="form-section-title">
+            <span class="form-section-icon"><i class="fas fa-id-card"></i></span>
+            Identificación
+        </div>
+        <div class="form-row">
+            <div class="form-group col-md-4 col-12">
+                <label class="form-label-sm" for="code">Código</label>
+                <div class="input-icon-wrap">
+                    <i class="fas fa-hashtag input-icon"></i>
+                    <input type="text" class="form-control form-control-modern" id="code" name="code"
+                           placeholder="Ej. CLI-001" autocomplete="off" maxlength="20">
+                </div>
+            </div>
+            <div class="form-group col-md-4 col-12">
+                <label class="form-label-sm" for="document_type">Tipo de documento</label>
+                <div class="input-icon-wrap">
+                    <i class="fas fa-file-alt input-icon"></i>
+                    <select id="document_type" name="document_type" class="form-control form-control-modern">
+                        {% for type in document_types %}
+                            <option value="{{ type.id }}">{{ type.description }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="form-group col-md-4 col-12">
+                <label class="form-label-sm" for="document_number">Nº de documento</label>
+                <div class="input-icon-wrap">
+                    <i class="fas fa-fingerprint input-icon"></i>
+                    <input type="text" class="form-control form-control-modern" id="document_number" name="document_number"
+                           placeholder="Número de documento" autocomplete="off">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div class="form-section-title">
+            <span class="form-section-icon"><i class="fas fa-user"></i></span>
+            Datos del cliente
+        </div>
+        <div class="form-row">
+            <div class="form-group col-md-12">
+                <label class="form-label-sm" for="names">Nombre / Razón social <span class="req">*</span></label>
+                <div class="input-icon-wrap">
+                    <i class="fas fa-user-tag input-icon"></i>
+                    <input type="text" class="form-control form-control-modern" name="names" id="names"
+                           placeholder="Ingrese nombre o razón social" autocomplete="off">
+                </div>
+            </div>
+            <div class="form-group col-md-6 col-12">
+                <label class="form-label-sm" for="phone">Teléfono</label>
+                <div class="input-icon-wrap">
+                    <i class="fas fa-phone-alt input-icon"></i>
+                    <input type="text" class="form-control form-control-modern" name="phone" id="phone"
+                           placeholder="Ej. 999 999 999" autocomplete="off">
+                </div>
+            </div>
+            <div class="form-group col-md-6 col-12">
+                <label class="form-label-sm" for="email">Correo electrónico</label>
+                <div class="input-icon-wrap">
+                    <i class="fas fa-envelope input-icon"></i>
+                    <input type="email" class="form-control form-control-modern" name="email" id="email"
+                           placeholder="correo@ejemplo.com" autocomplete="off">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-section mb-0">
+        <div class="form-section-title">
+            <span class="form-section-icon"><i class="fas fa-map-marker-alt"></i></span>
+            Dirección
+        </div>
+        <div class="form-row">
+            <div class="form-group col-md-8 col-12">
+                <label class="form-label-sm" for="address">Dirección</label>
+                <div class="input-icon-wrap">
+                    <i class="fas fa-home input-icon"></i>
+                    <input type="text" class="form-control form-control-modern" name="address" id="address"
+                           placeholder="Av. / Jr. / Calle..." autocomplete="off">
+                </div>
+            </div>
+            <div class="form-group col-md-4 col-12">
+                <label class="form-label-sm" for="id_district">Distrito</label>
+                <select id="id_district" name="id_district" class="form-control form-control-modern">
+                    <option value="0">Seleccionar</option>
+                    {% for district in districts %}
+                        <option value="{{ district.id }}">{{ district.description }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group col-md-12 mb-0">
+                <label class="form-label-sm" for="reference">Referencia</label>
+                <div class="input-icon-wrap">
+                    <i class="fas fa-sticky-note input-icon"></i>
+                    <input type="text" class="form-control form-control-modern" name="reference" id="reference"
+                           placeholder="Referencia de ubicación (opcional)" autocomplete="off">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,76 +1,108 @@
 {% if clients %}
-
-    <div class="card">
-
-        <div class="card-header">
-            <h5 class="card-title">Listado de Clientes</h5>
-        </div>
-        <div class="card-body">
-
-            <div class="table-responsive dataTables_wrapper ">
-                <table id="client-data-grid" class="table table-bordered" cellspacing="0" width="100%">
-                    <thead>
-                    <tr class="text-center">
-                        <th>#</th>
-                        <th scope="col">Nombre</th>
-                        <th scope="col">Telefono</th>
-                        <th scope="col">Tipo de Documento</th>
-                        <th scope="col">Nmero de Documento</th>
-                        <th scope="col">Direccion</th>
-                        <th scope="col">Distrito</th>
-                        <th scope="col">Asociados</th>
-{#                        <th scope="col">Referencia</th>#}
-                        <th scope="col">Email</th>
-                        <th scope="col">Acción</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    {% for client in clients %}
-                        <tr class="text-center">
-                            <th scope="row">{{ client.id }}</th>
-                            <td>{{ client.names }}</td>
-                            <td>{{ client.phone|default:"-" }}</td>
-                            <td>{{ client.clienttype_set.first.document_type }}</td>
-                            <td>{{ client.clienttype_set.first.document_number }}</td>
-                            <td>{{ client.clientaddress_set.first.address|default_if_none:"-"|default:"-"}}</td>
-                            <td>{{ client.clientaddress_set.first.district|default_if_none:"-"|default:"-" }}</td>
-                            <td>
-                                {% for associate in client.clientassociate_set.all %}
-                                    <button class="btn btn-sm btn-block btn-outline-primary">{{ associate.subsidiary.name }}</button>
-                                {% endfor %}
-
-
-                            </td>
-{#                            <td>{{ client.clientaddress_set.first.reference|default:"-" }}</td>#}
-                            <td>{{ client.email|default:"-" }}</td>
-                            <td>
-                                <button type="button" class="btn btn-block btn-secondary client-edit" pk="{{ client.id }}">Editar</button>
-                                <button type="button" class="btn btn-block btn-primary client-new-associate" pk="{{ client.id }}">Asociar</button>
-                            </td>
-
-                        </tr>
-                    {% endfor %}
-                    </tbody>
-                    <tfoot>
-                    <tr class="text-center">
-                        <th>#</th>
-                        <th scope="col">Nombre</th>
-                        <th scope="col">Telefono</th>
-                        <th scope="col">Email</th>
-                        <th scope="col">Tipo de Documento</th>
-                        <th scope="col">Nmero de Documento</th>
-                        <th scope="col">Direccion</th>
-                        <th scope="col">Distrito</th>
-                        <th scope="col">Referencia</th>
-                        <th scope="col">Acción</th>
-                    </tr>
-                    </tfoot>
-                </table>
-            </div>
-        </div>
-    </div>
+<div class="table-responsive client-table-wrap">
+    <table id="client-data-grid" class="table table-hover client-table mb-0" style="width:100%">
+        <thead>
+            <tr>
+                <th style="width:60px;">ID</th>
+                <th style="width:110px;">Código</th>
+                <th>Cliente</th>
+                <th>Documento</th>
+                <th>Teléfono</th>
+                <th>Dirección</th>
+                <th>Distrito</th>
+                <th>Email</th>
+                <th style="width:110px;" class="text-center">Acción</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for client in clients %}
+            <tr>
+                <td class="text-muted font-weight-bold">#{{ client.id }}</td>
+                <td>
+                    {% if client.code %}
+                        <span class="client-code">{{ client.code }}</span>
+                    {% else %}
+                        <span class="client-code empty">—</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <div class="client-name">{{ client.names|default:"-" }}</div>
+                </td>
+                <td>
+                    {% with cts=client.clienttype_set.all %}
+                        {% for ct in cts %}
+                            {% if forloop.first %}
+                                <span class="doc-badge">{{ ct.document_type.short_description|default:ct.document_type.description|default:"DOC" }}</span>
+                                <span class="text-nowrap">{{ ct.document_number|default:"-" }}</span>
+                            {% endif %}
+                        {% empty %}
+                            <span class="text-muted">-</span>
+                        {% endfor %}
+                    {% endwith %}
+                </td>
+                <td class="text-nowrap">
+                    {% if client.phone %}
+                        <i class="fas fa-phone-alt text-muted mr-1" style="font-size:.7rem;"></i>{{ client.phone }}
+                    {% else %}
+                        <span class="text-muted">-</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% with addrs=client.clientaddress_set.all %}
+                        {% for addr in addrs %}
+                            {% if forloop.first %}
+                                {% if addr.address %}
+                                    <span title="{{ addr.address }}">{{ addr.address|truncatechars:40 }}</span>
+                                {% else %}
+                                    <span class="text-muted">-</span>
+                                {% endif %}
+                            {% endif %}
+                        {% empty %}
+                            <span class="text-muted">-</span>
+                        {% endfor %}
+                    {% endwith %}
+                </td>
+                <td>
+                    {% with addrs=client.clientaddress_set.all %}
+                        {% for addr in addrs %}
+                            {% if forloop.first %}
+                                {% if addr.district %}
+                                    {{ addr.district.description }}
+                                {% else %}
+                                    <span class="text-muted">-</span>
+                                {% endif %}
+                            {% endif %}
+                        {% empty %}
+                            <span class="text-muted">-</span>
+                        {% endfor %}
+                    {% endwith %}
+                </td>
+                <td>
+                    {% if client.email %}
+                        <span class="text-truncate d-inline-block" style="max-width: 180px;" title="{{ client.email }}">{{ client.email }}</span>
+                    {% else %}
+                        <span class="text-muted">-</span>
+                    {% endif %}
+                </td>
+                <td class="text-center">
+                    <button type="button" class="btn btn-action-edit client-edit" pk="{{ client.id }}" title="Editar cliente">
+                        <i class="fas fa-pen mr-1"></i>Editar
+                    </button>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
 {% else %}
-    <h1>Lo sentimos, no hay registros.</h1>
+<div class="empty-state">
+    <div class="empty-state-icon">
+        <i class="fas fa-user-friends"></i>
+    </div>
+    <h6 class="font-weight-bold text-dark mb-1">No hay clientes registrados</h6>
+    <p class="text-muted mb-3 small">Crea el primer cliente para comenzar a gestionar tu cartera.</p>
+    <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('btn-open-new-client').click();">
+        <i class="fas fa-user-plus mr-1"></i>Nuevo cliente
+    </button>
+</div>
 {% endif %}
-
-

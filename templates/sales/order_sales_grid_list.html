@@ -14,56 +14,77 @@
 {#</div>#}
 
 <!-- Filtro Visual por Tipo de Comprobante -->
-<div class="row mb-3">
-    <div class="col-12">
-        <div class="card shadow-sm">
-            <div class="card-body py-2">
-                <div class="d-flex align-items-center justify-content-between">
-                    <div class="d-flex align-items-center">
-                        <span class="me-3 fw-bold text-muted">
-                            <i class="fas fa-filter me-1"></i>Filtrar por Tipo:
-                        </span>
-                        <div class="btn-group" role="group" aria-label="Filtros de tipo de comprobante">
-                            <button type="button" class="btn btn-outline-primary btn-sm filter-btn active"
-                                    data-filter="all">
-                                <i class="fas fa-list me-1"></i>Todos
-                            </button>
-                            <button type="button" class="btn btn-outline-success btn-sm filter-btn" data-filter="CONSIGNACIÓN">
-                                <i class="fas fa-ticket-alt me-1"></i>Tickets
-                            </button>
-                            <button type="button" class="btn btn-outline-info btn-sm filter-btn" data-filter="BOLETA">
-                                <i class="fas fa-receipt me-1"></i>Boletas
-                            </button>
-                            <button type="button" class="btn btn-outline-warning btn-sm filter-btn" data-filter="FACTURA">
-                                <i class="fas fa-file-invoice me-1"></i>Facturas
-                            </button>
-                            <button type="button" class="btn btn-outline-purple btn-sm filter-btn" data-filter="BOLETA_FACTURA">
-                                <i class="fas fa-file-alt me-1"></i>Boletas y Facturas
-                            </button>
-                        </div>
-                    </div>
-                    <div class="d-flex align-items-center">
-                        <span class="me-2 text-muted small">
-                            <i class="fas fa-info-circle me-1"></i>Filtro visual - No afecta totales
-                        </span>
-                        <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-reset-filter">
-                            <i class="fas fa-undo me-1"></i>Restablecer
-                        </button>
-                    </div>
+<div class="card border-0 shadow-sm mb-3 report-filter-card">
+    <div class="card-body py-3">
+        <div class="d-flex flex-column flex-xl-row align-items-xl-center justify-content-between gap-2">
+            <div class="d-flex flex-column flex-lg-row align-items-lg-center">
+                <span class="mr-3 mb-2 mb-lg-0 font-weight-bold text-muted small text-uppercase" style="letter-spacing:.04em;">
+                    <i class="fas fa-filter mr-1 text-primary"></i>Filtrar por tipo
+                </span>
+                <div class="btn-group btn-group-sm flex-wrap filter-btn-group" role="group" aria-label="Filtros de tipo de comprobante">
+                    <button type="button" class="btn btn-outline-primary filter-btn active" data-filter="all">
+                        <i class="fas fa-list mr-1"></i>Todos
+                    </button>
+                    <button type="button" class="btn btn-outline-success filter-btn" data-filter="CONSIGNACIÓN">
+                        <i class="fas fa-ticket-alt mr-1"></i>Consignaciones
+                    </button>
+                    <button type="button" class="btn btn-outline-info filter-btn" data-filter="BOLETA">
+                        <i class="fas fa-receipt mr-1"></i>Boletas
+                    </button>
+                    <button type="button" class="btn btn-outline-warning filter-btn" data-filter="FACTURA">
+                        <i class="fas fa-file-invoice mr-1"></i>Facturas
+                    </button>
+                    <button type="button" class="btn btn-outline-purple filter-btn" data-filter="BOLETA_FACTURA">
+                        <i class="fas fa-file-alt mr-1"></i>Boletas y Facturas
+                    </button>
                 </div>
+            </div>
+            <div class="d-flex flex-wrap align-items-center mt-2 mt-xl-0">
+                <span class="mr-2 text-muted small d-none d-md-inline">
+                    <i class="fas fa-info-circle mr-1"></i>Filtro visual (no afecta totales)
+                </span>
+                <span class="mr-2 text-muted small d-none d-lg-inline" id="selected-consignments-hint">
+                    Seleccione consignaciones de un mismo cliente
+                </span>
+                <button type="button" class="btn btn-primary btn-sm mr-2" id="btn-bill-consignments" disabled>
+                    <i class="fas fa-file-invoice-dollar mr-1"></i>Facturar selección
+                    <span class="badge badge-light ml-1" id="selected-consignments-count">0</span>
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-reset-filter">
+                    <i class="fas fa-undo mr-1"></i>Restablecer
+                </button>
             </div>
         </div>
     </div>
 </div>
 
 <!-- Buscador de texto -->
-<div class="col-sm-12 pl-0 pr-0 mb-3">
-    <input id="myInput2" type="text" placeholder="Buscar registro..." class="form-control form-control-lg my-1">
-</div>
-
-<table class="table table-sm table-bordered roboto-condensed-regular" id="table-dictionary">
+<div class="report-table-card card border-0 shadow-sm">
+    <div class="card-header bg-white border-0 pb-0 pt-3 px-3 px-md-4">
+        <div class="row align-items-center">
+            <div class="col-md-6 mb-2 mb-md-0">
+                <h6 class="mb-0 font-weight-bold text-secondary">
+                    <i class="fas fa-list-alt mr-2 text-primary"></i>Detalle de ventas
+                </h6>
+                <small class="text-muted">Resultados del período seleccionado</small>
+            </div>
+            <div class="col-md-6">
+                <div class="report-search-wrap ml-md-auto">
+                    <i class="fas fa-search report-search-icon"></i>
+                    <input id="myInput2" type="text" placeholder="Buscar por cliente, comprobante, producto..." class="form-control report-search-input" autocomplete="off">
+                    <button type="button" class="btn btn-link report-search-clear" id="report-search-clear" title="Limpiar">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive report-table-wrap">
+<table class="table table-sm table-bordered table-hover roboto-condensed-regular mb-0" id="table-dictionary">
     <thead class="font-weight-bold">
     <tr class="text-dark text-uppercase">
+        <th class="bg-light text-center report-select-col">Selecc.</th>
 {#        <th class="bg-light text-center">#</th>#}
         {#        <th class="bg-light text-center">Sede</th>#}
         <th class="bg-light text-center">Tipo</th>
@@ -94,15 +115,31 @@
         <tr pk="{{ p.id }}">
             {% for d in p.order_detail_set %}
                 {% if forloop.first %}
+                    <td class="align-middle text-center report-select-col" rowspan="{{ p.details }}">
+                        {% if p.selectable %}
+                            <input type="checkbox" class="consignment-select" data-order-id="{{ p.id }}"
+                                   data-client-id="{{ p.client_id|default_if_none:'' }}"
+                                   data-client-name="{{ p.client_name }}"
+                                   title="Seleccionar consignación {{ p.id }}">
+                        {% else %}
+                            <span class="text-muted">-</span>
+                        {% endif %}
+                    </td>
 {#                    <td class="align-middle text-center" rowspan="{{ p.details }}"#}
 {#                        {% if p.status == 'A' %}style="background-color: #ee8888 !important;"  {% endif %}#}
 {#                        {% if p.way_to_pay == 'D' %}style="background-color: #a3f396 !important;" {% elif p.way_to_pay == 'C' %}#}
 {#                        style="background-color: #b1d2e9 !important;" {% endif %}>{{ p.id }}</td>#}
                     {#                    <td class="align-middle text-center font-weight-bold" rowspan="{{ p.details }}" {% if p.status == 'A' %}style="background-color: #ee8888 !important;"  {% endif %} {% if p.way_to_pay == 'D' %}style="background-color: #a3f396 !important;" {% elif p.way_to_pay == 'C' %} style="background-color: #b1d2e9 !important;" {% endif %}>{{ p.subsidiary }}</td>#}
                     <td class="align-middle text-center font-weight-bold type-cell" rowspan="{{ p.details }}"
+                        data-type="{{ p.type_bill }}"
                         {% if p.status == 'A' %}style="background-color: #ee8888 !important;"  {% endif %}
                         {% if p.way_to_pay == 'D' %}style="background-color: #a3f396 !important;" {% elif p.way_to_pay == 'C' %}
-                        style="background-color: #b1d2e9 !important;" {% endif %}>{{ p.type_bill }}</td>
+                        style="background-color: #b1d2e9 !important;" {% endif %}>
+                        {{ p.type_bill }}
+                        {% if p.grouped_document %}
+                            <div class="small font-weight-normal text-primary">{{ p.grouped_document }}</div>
+                        {% endif %}
+                    </td>
                     <td class="align-middle text-center font-weight-bold" rowspan="{{ p.details }}"
                         {% if p.status == 'A' %}style="background-color: #ee8888 !important;"  {% endif %}
                         {% if p.way_to_pay == 'D' %}style="background-color: #a3f396 !important;" {% elif p.way_to_pay == 'C' %}
@@ -165,6 +202,19 @@
                                    href="{% url 'sales:print_ticket_order_sales'  p.id 1 %}"
                                    target="print">
                                     <span class="fa fa-print fa-xs"></span></a>
+                            {% elif p.grouped_order_id %}
+                                <div class="btn-group" role="group" aria-label="Comprobante agrupado">
+                                    <a class="btn btn-secondary btn-sm ml-0 my-0" data-toggle="tooltip"
+                                       data-placement="left" title="Con Serial"
+                                       href="{% url 'sales:print_order_bill' p.grouped_order_id 'true' %}"
+                                       target="print">
+                                        <span class="fas fa-file-invoice fa-xs"></span></a>
+                                    <a class="btn btn-primary btn-sm ml-0 my-0" data-toggle="tooltip"
+                                       data-placement="top" title="Sin Serial"
+                                       href="{% url 'sales:print_order_bill' p.grouped_order_id 'false' %}"
+                                       target="print">
+                                        <span class="fas fa-file-invoice fa-xs"></span></a>
+                                </div>
                             {% else %}
                                 <a class="btn btn-blue btn-sm ml-1 my-1 montserrat"
                                    href="{% url 'sales:print_ticket_order_sales' p.id 0 %}"
@@ -180,7 +230,7 @@
                             {% if p.way_to_pay == 'D' %}
                         style="background-color: #a3f396 !important;" {% elif p.way_to_pay == 'C' %}
                         style="background-color: #b1d2e9 !important;" {% endif %}>
-                        {% if p.status != 'A' %}
+                        {% if p.status != 'A' and not p.grouped_billed %}
                             {% if p.credit_notes %}
                                 <span class="font-weight-bold text-danger">NOTAS DE CRÉDITO</span><br>
                                 {% for note in p.credit_notes %}
@@ -289,73 +339,191 @@
             {% endfor %}
 
     {% endfor %}
-    <tr>
-        <td colspan="7" class="text-right">SUMA TOTAL</td>
+    <tr class="report-total-row">
+        <td colspan="6" class="text-right">SUMA TOTAL</td>
         <td colspan="1" class="text-danger text-right font-weight-bold">{{ sum|floatformat:2 }}</td>
-        <td colspan="8"></td>
+        <td colspan="9"></td>
     </tr>
     </tbody>
 </table>
+        </div>
+    </div>
+</div>
 
-<div class="text-center container pt-4" style="border-color: #000000">
-    <table class="table table-sm table-bordered">
-        <thead class="font-weight-bold">
-        <tr class="text-dark text-uppercase" style="background: #a8e0a0">
-            <th class="text-center">Usuario</th>
-            <th class="text-center">total ventas</th>
-            <th class="text-center">total Facturas</th>
-            <th class="text-center">total boletas</th>
-            <th class="text-center">total tickets</th>
-        </tr>
-        </thead>
-        <tbody>
-        {% for key, value in user_dict.items %}
-            <tr class="text-dark text-uppercase" style="background: #d7e7d5">
-                <td class="align-middle text-center">{{ value.user_names }}</td>
-                <td class="align-middle text-center">{{ value.total_sold|safe|floatformat:2 }}</td>
-                <td class="align-middle text-center">{{ value.total_bills|safe|floatformat:2 }}</td>
-                <td class="align-middle text-center">{{ value.total_receipts|safe|floatformat:2 }}</td>
-                <td class="align-middle text-center">{{ value.total_tickets|safe|floatformat:2 }}</td>
-            </tr>
-        {% endfor %}
-        </tbody>
-        <tfoot>
-        <tr class="font-weight-bold bg-success">
-            <td class="align-middle text-center">TOTALES</td>
-            <td class="align-middle text-center">{{ sum|safe|floatformat:2 }}</td>
-            <td class="align-middle text-center">{{ sum_bills|safe|floatformat:2 }}</td>
-            <td class="align-middle text-center">{{ sum_receipts|safe|floatformat:2 }}</td>
-            <td class="align-middle text-center">{{ sum_tickets|safe|floatformat:2 }}</td>
-        </tr>
-        </tfoot>
-    </table>
-
-    <table class="table table-sm table-bordered mt-5">
-        <thead class="font-weight-bold">
-        <tr class="text-dark text-uppercase" style="background: #c2d2f3">
-            <th class="text-center">Venta Total</th>
-            <th class="text-center">total Contado</th>
-            <th class="text-center">total Credito</th>
-            <th class="text-center">total Deposito</th>
-        </tr>
-        </thead>
-        <tbody>
-        <tr class="font-weight-bold" style="background: #5380dd">
-            <td class="align-middle text-center">{{ sum|safe|floatformat:2 }}</td>
-            <td class="align-middle text-center">{{ total_cash|safe|floatformat:2 }}</td>
-            <td class="align-middle text-center">{{ total_credit|safe|floatformat:2 }}</td>
-            <td class="align-middle text-center">{{ total_deposit|safe|floatformat:2 }}</td>
-        </tr>
-        </tbody>
-    </table>
+<div class="row mt-4 report-summary">
+    <div class="col-lg-7 mb-3 mb-lg-0">
+        <div class="card border-0 shadow-sm h-100 summary-card">
+            <div class="card-header bg-white border-0 pb-0 pt-3 px-3 px-md-4">
+                <h6 class="mb-0 font-weight-bold text-secondary">
+                    <i class="fas fa-user-friends mr-2 text-success"></i>Resumen por usuario
+                </h6>
+                <small class="text-muted">Totales según el período consultado</small>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered mb-0 summary-table">
+                        <thead>
+                        <tr class="text-uppercase summary-head-green">
+                            <th class="text-center">Usuario</th>
+                            <th class="text-center">Total ventas</th>
+                            <th class="text-center">Facturas</th>
+                            <th class="text-center">Boletas</th>
+                            <th class="text-center">Consignaciones</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {% for key, value in user_dict.items %}
+                            <tr class="summary-row-green">
+                                <td class="align-middle text-center font-weight-600">{{ value.user_names }}</td>
+                                <td class="align-middle text-center">S/ {{ value.total_sold|safe|floatformat:2 }}</td>
+                                <td class="align-middle text-center">S/ {{ value.total_bills|safe|floatformat:2 }}</td>
+                                <td class="align-middle text-center">S/ {{ value.total_receipts|safe|floatformat:2 }}</td>
+                                <td class="align-middle text-center">S/ {{ value.total_tickets|safe|floatformat:2 }}</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                        <tfoot>
+                        <tr class="font-weight-bold summary-foot-green">
+                            <td class="align-middle text-center">TOTALES</td>
+                            <td class="align-middle text-center">S/ {{ sum|safe|floatformat:2 }}</td>
+                            <td class="align-middle text-center">S/ {{ sum_bills|safe|floatformat:2 }}</td>
+                            <td class="align-middle text-center">S/ {{ sum_receipts|safe|floatformat:2 }}</td>
+                            <td class="align-middle text-center">S/ {{ sum_tickets|safe|floatformat:2 }}</td>
+                        </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100 summary-card">
+            <div class="card-header bg-white border-0 pb-0 pt-3 px-3 px-md-4">
+                <h6 class="mb-0 font-weight-bold text-secondary">
+                    <i class="fas fa-wallet mr-2 text-primary"></i>Resumen por forma de pago
+                </h6>
+                <small class="text-muted">Distribución del total vendido</small>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered mb-0 summary-table">
+                        <thead>
+                        <tr class="text-uppercase summary-head-blue">
+                            <th class="text-center">Venta total</th>
+                            <th class="text-center">Contado</th>
+                            <th class="text-center">Crédito</th>
+                            <th class="text-center">Depósito</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr class="font-weight-bold summary-row-blue">
+                            <td class="align-middle text-center">S/ {{ sum|safe|floatformat:2 }}</td>
+                            <td class="align-middle text-center">S/ {{ total_cash|safe|floatformat:2 }}</td>
+                            <td class="align-middle text-center">S/ {{ total_credit|safe|floatformat:2 }}</td>
+                            <td class="align-middle text-center">S/ {{ total_deposit|safe|floatformat:2 }}</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="px-3 px-md-4 py-3">
+                    <div class="pay-legend d-flex flex-wrap">
+                        <span class="mr-3 mb-1 small text-muted"><span class="legend-dot" style="background:#a3f396;"></span>Depósito</span>
+                        <span class="mr-3 mb-1 small text-muted"><span class="legend-dot" style="background:#b1d2e9;"></span>Crédito</span>
+                        <span class="mb-1 small text-muted"><span class="legend-dot" style="background:#ee8888;"></span>Anulado</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 
 <style>
-    body {
-        -webkit-print-color-adjust: exact;
-    }
+    body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
+    /* Evita que el estilo global de .card-header tiña los encabezados del reporte. */
+    #sales-grid-list .report-table-card .card-header,
+    #sales-grid-list .summary-card .card-header {
+        background: #ffffff !important;
+        background-image: none !important;
+        color: #495057 !important;
+    }
+    #sales-grid-list .report-table-card .card-header h6,
+    #sales-grid-list .summary-card .card-header h6 { color: #3f4a5a !important; }
+
+    .report-filter-card, .report-table-card, .summary-card { border-radius: 14px; }
+    .filter-btn-group .btn { border-radius: 8px !important; margin: 0 4px 6px 0; font-weight: 600; }
+    .btn-outline-purple { color: #6f42c1; border-color: #b07ce8; background: #fff; }
+    .btn-outline-purple:hover, .btn-purple { color: #fff; background: #6f42c1; border-color: #6f42c1; }
+
+    .report-search-wrap { position: relative; max-width: 420px; width: 100%; }
+    .report-search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #8a94a6; font-size: .85rem; z-index: 2; }
+    .report-search-input { padding-left: 36px; padding-right: 36px; height: 42px; border-radius: 10px; border: 1px solid #dfe5ef; background: #f9fbfd; }
+    .report-search-input:focus { background: #fff; border-color: #86b7fe; box-shadow: 0 0 0 .2rem rgba(13,110,253,.10); }
+    .report-search-clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); color: #98a2b3; display: none; padding: .25rem .45rem; }
+    .report-search-clear:hover { color: #dc3545; text-decoration: none; }
+
+    .report-table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    #table-dictionary { min-width: 1280px; font-size: .78rem; }
+    #table-dictionary thead th {
+        background: #eef3f9 !important;
+        background-image: none !important;
+        color: #263445 !important;
+        -webkit-text-fill-color: #263445;
+        font-size: .68rem; font-weight: 700;
+        letter-spacing: .03em; white-space: nowrap; vertical-align: middle;
+        border-bottom: 2px solid #d5dfec !important; padding: .7rem .45rem;
+    }
+    #table-dictionary tbody td { vertical-align: middle; padding: .55rem .45rem; border-color: #e8edf3; }
+    #table-dictionary tbody tr:hover { filter: brightness(0.985); }
+    .report-total-row td { background: #f4f7fb !important; border-top: 2px solid #d5dfec !important; }
+    .report-select-col { width: 54px; min-width: 54px; }
+    .consignment-select { width: 17px; height: 17px; cursor: pointer; accent-color: #0d6efd; }
+    .consignment-row-selected { background: rgba(13, 110, 253, .10) !important; }
+
+    .summary-table th, .summary-table td { padding: .75rem .6rem; font-size: .82rem; white-space: nowrap; }
+    .summary-head-green th {
+        background: #dff3db !important;
+        background-image: none !important;
+        color: #24551f !important;
+        -webkit-text-fill-color: #24551f;
+        border-color: #cfe7c9 !important;
+    }
+    .summary-row-green td { background: #f2f9f1 !important; }
+    .summary-foot-green td {
+        background: #5a9e52 !important;
+        background-image: none !important;
+        color: #ffffff !important;
+        -webkit-text-fill-color: #ffffff;
+        border-color: #4f8f48 !important;
+    }
+    .summary-head-blue th {
+        background: #dbe8fb !important;
+        background-image: none !important;
+        color: #1d447f !important;
+        -webkit-text-fill-color: #1d447f;
+        border-color: #ccdcf6 !important;
+    }
+    .summary-row-blue td {
+        background: #5b86da !important;
+        background-image: none !important;
+        color: #ffffff !important;
+        -webkit-text-fill-color: #ffffff;
+        border-color: #4f79c9 !important;
+        font-size: .95rem;
+    }
+    .font-weight-600 { font-weight: 600; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 6px; vertical-align: middle; }
+
+    @media (max-width: 991.98px) {
+        .report-search-wrap { max-width: 100%; margin-top: .5rem; }
+    }
+    @media (max-width: 767.98px) {
+        #table-dictionary { font-size: .74rem; }
+        .summary-table th, .summary-table td { font-size: .76rem; padding: .6rem .45rem; }
+        .filter-btn-group { display: flex; width: 100%; }
+        .filter-btn-group .btn { flex: 1 1 auto; }
+    }
 </style>
 
 
@@ -402,6 +570,14 @@
         applyTypeFilter(filterType);
     });
 
+    // Buscador: mostrar/ocultar botón limpiar
+    $(document).on('input', '#myInput2', function () {
+        $('#report-search-clear').toggle($(this).val().length > 0);
+    });
+    $(document).on('click', '#report-search-clear', function () {
+        $('#myInput2').val('').trigger('keyup').focus();
+    });
+
     // Botón para restablecer filtro
     $('#btn-reset-filter').click(function () {
         $('.filter-btn')
@@ -429,7 +605,7 @@
             const $row = $(this);
             const $typeCell = $row.find('td.type-cell'); // Buscar por clase CSS
             if ($typeCell.length > 0) {
-                const typeValue = $typeCell.text().trim();
+                const typeValue = String($typeCell.data('type') || $typeCell.clone().children().remove().end().text()).trim();
                 
                 // Lógica para el filtro de Boletas y Facturas
                 let shouldShow = false;

@@ -466,7 +466,7 @@ def print_ticket_order_sales(request, pk=None, t=None):  # Ticket
     if client_type == '06':
         info_address = client_obj.clientaddress_set.last().address.upper()
         client_address = info_address
-    line = '---------------------------------------------------------'
+    line = '--------------------------------------------------'
 
     I = Image(logo)
     I.drawHeight = 2.9 * inch / 2.9

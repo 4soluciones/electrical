@@ -5,376 +5,588 @@
 {% endblock title %}
 
 {% block body %}
-    <div class="container-fluid roboto-condensed-regular">
-
-        <a class="btn btn-outline-info mb-3 mt-3" data-toggle="modal"
-           data-target="#modal-option">
-            <i class="fas fa-user-plus"></i> &nbsp;NUEVO CLIENTE
-        </a>
-
-        <div id="client-grid-list">{% include "sales/client_grid_list.html" %}</div>
-
-    </div>
-
-
-    <div class="modal" id="modal-option" tabindex="-1" role="dialog">
-
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header pb-2 pt-2">
-                    <h5 class="modal-title">Elija una Opcion:</h5>
-                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
+<div class="container-fluid roboto-condensed-regular client-page">
+    <!-- Header -->
+    <div class="page-hero card border-0 shadow-sm mb-4 mt-3">
+        <div class="card-body p-3 p-md-4">
+            <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between">
+                <div class="d-flex align-items-center mb-3 mb-md-0">
+                    <div class="hero-icon mr-3">
+                        <i class="fas fa-users"></i>
+                    </div>
+                    <div>
+                        <h4 class="mb-1 font-weight-bold text-dark">Gestión de Clientes</h4>
+                        <p class="mb-0 text-muted small">Administra, busca y actualiza la información de tus clientes desde un solo lugar.</p>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center">
+                    <div class="client-count-pill mr-3 d-none d-sm-flex">
+                        <i class="fas fa-database mr-2"></i>
+                        <span><strong id="client-total-count">{{ clients|length }}</strong> registros</span>
+                    </div>
+                    <button type="button" class="btn btn-primary btn-new-client" id="btn-open-new-client">
+                        <i class="fas fa-user-plus mr-2"></i>Nuevo cliente
                     </button>
                 </div>
-
-                {% include "sales/client_option.html" with document_types=document_types districts=districts %}
-
-            </div>
-        </div>
-
-    </div>
-
-
-    <div class="modal" id="modal_client" tabindex="-1" role="dialog">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">Cliente</h5>
-                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
-                </div>
-
-                <form id="new-client-form" action="{% url 'sales:new_client' %}" method="POST">
-
-                    <div class="modal-body">
-                        {% include "sales/client_form.html" with document_types=document_types districts=districts %}
-                    </div>
-
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Salir</button>
-                        <button type="submit" id="btn-save" class="btn btn-primary">Guardar Cambios</button>
-                    </div>
-                </form>
             </div>
         </div>
     </div>
 
-    <div class="modal" id="modal_client_associate" tabindex="-1" role="dialog">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">Cliente asociado</h5>
-                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
+    <!-- Table card -->
+    <div class="card border-0 shadow-sm client-card">
+        <div class="card-header bg-white border-0 pt-3 pb-0 px-3 px-md-4">
+            <div class="row align-items-center">
+                <div class="col-md-5 mb-3 mb-md-0">
+                    <h6 class="mb-0 font-weight-bold text-secondary">
+                        <i class="fas fa-address-book mr-2 text-primary"></i>Listado de clientes
+                    </h6>
+                    <small class="text-muted">Todos los clientes visibles en ambas sedes</small>
                 </div>
-
-                <form id="new-client-associate-form" >
-                   {% csrf_token %}
-                    <div class="modal-body">
-                        {% include "sales/client_associate_form.html" with subsidiaries=subsidiaries %}
+                <div class="col-md-7">
+                    <div class="search-wrap ml-md-auto">
+                        <i class="fas fa-search search-icon"></i>
+                        <input type="text" id="client-search-input" class="form-control search-input"
+                               placeholder="Buscar por código, nombre, documento, teléfono..." autocomplete="off">
+                        <button type="button" class="btn btn-link search-clear" id="client-search-clear" title="Limpiar">
+                            <i class="fas fa-times"></i>
+                        </button>
                     </div>
-
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Salir</button>
-                        <button type="button" id="btn-save-associate" class="btn btn-primary">Guardar Cambios</button>
-                    </div>
-                </form>
+                </div>
+            </div>
+        </div>
+        <div class="card-body px-3 px-md-4 pb-4 pt-3">
+            <div id="client-grid-list">
+                {% include "sales/client_grid_list.html" %}
             </div>
         </div>
     </div>
+</div>
 
+<!-- Modal Cliente (crear / editar) -->
+<div class="modal fade" id="modal_client" tabindex="-1" role="dialog" aria-labelledby="modalClientLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable" role="document">
+        <div class="modal-content modal-modern border-0">
+            <div class="modal-header modal-header-modern">
+                <div class="d-flex align-items-center">
+                    <div class="modal-icon mr-3" id="modal-client-icon">
+                        <i class="fas fa-user-plus"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title mb-0 font-weight-bold" id="modalClientLabel">Nuevo cliente</h5>
+                        <small class="text-white-50" id="modalClientSubtitle">Completa los datos para registrar un cliente.</small>
+                    </div>
+                </div>
+                <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
 
-
-
-
-
+            <form id="new-client-form" action="{% url 'sales:new_client' %}" method="POST" novalidate>
+                {% csrf_token %}
+                <div class="modal-body modal-body-modern">
+                    {% include "sales/client_form.html" with document_types=document_types districts=districts %}
+                </div>
+                <div class="modal-footer modal-footer-modern">
+                    <div class="mr-auto text-muted small d-none d-sm-block">
+                        <i class="fas fa-info-circle mr-1"></i>Los campos marcados con <span class="req">*</span> son obligatorios.
+                    </div>
+                    <button type="button" class="btn btn-light btn-modal-cancel" data-dismiss="modal">
+                        <i class="fas fa-times mr-1"></i>Cancelar
+                    </button>
+                    <button type="submit" id="btn-save" class="btn btn-primary btn-modal-save">
+                        <span class="btn-save-label"><i class="fas fa-save mr-1"></i>Guardar cliente</span>
+                        <span class="btn-save-loading d-none"><span class="spinner-border spinner-border-sm mr-1" role="status"></span>Guardando...</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 {% endblock body %}
 
 {% block extrajs %}
-    <script type="text/javascript">
+<style>
+    /* Page */
+    .client-page { padding-bottom: 1.5rem; }
+    .page-hero {
+        background: linear-gradient(135deg, #f8fbff 0%, #eef5ff 45%, #f7f9fc 100%);
+        border-radius: 14px;
+    }
+    .hero-icon {
+        width: 52px; height: 52px; border-radius: 14px;
+        background: linear-gradient(135deg, #0d6efd 0%, #4a8dff 100%);
+        color: #fff; display: flex; align-items: center; justify-content: center;
+        font-size: 1.35rem; box-shadow: 0 8px 18px rgba(13,110,253,.25);
+    }
+    .client-count-pill {
+        background: #fff; border: 1px solid #e6ebf2; color: #495057;
+        padding: .55rem .9rem; border-radius: 10px; font-size: .88rem;
+    }
+    .btn-new-client {
+        border-radius: 10px; padding: .7rem 1.2rem; font-weight: 600;
+        box-shadow: 0 8px 18px rgba(13,110,253,.22); border: none;
+        background: linear-gradient(135deg, #0d6efd 0%, #3d7bfd 100%);
+        transition: all .2s ease;
+    }
+    .btn-new-client:hover { transform: translateY(-1px); box-shadow: 0 10px 22px rgba(13,110,253,.30); }
 
-        $('#client-data-grid').dataTable();
+    /* Card / search */
+    .client-card { border-radius: 14px; overflow: hidden; }
+    .search-wrap { position: relative; max-width: 520px; width: 100%; }
+    .search-icon {
+        position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+        color: #8a94a6; font-size: .9rem; z-index: 2;
+    }
+    .search-input {
+        padding-left: 40px; padding-right: 38px; height: 46px;
+        border-radius: 12px; border: 1px solid #dfe5ef; background: #f9fbfd;
+        transition: all .2s ease;
+    }
+    .search-input:focus {
+        background: #fff; border-color: #86b7fe;
+        box-shadow: 0 0 0 .2rem rgba(13,110,253,.12);
+    }
+    .search-clear {
+        position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+        color: #98a2b3; text-decoration: none; display: none; padding: .25rem .5rem;
+    }
+    .search-clear:hover { color: #dc3545; text-decoration: none; }
+
+
+    /* Table */
+    .client-table-wrap { border-radius: 12px; border: 1px solid #e9eef5; overflow: hidden; }
+    table.dataTable.client-table { margin: 0 !important; border-collapse: separate !important; border-spacing: 0; width: 100% !important; }
+    .client-table thead th {
+        background: #f4f7fb; color: #4a5568; font-size: .74rem;
+        font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+        border-bottom: 2px solid #e3e9f2 !important; border-top: 0 !important;
+        padding: .9rem .75rem; white-space: nowrap; vertical-align: middle;
+    }
+    .client-table tbody td {
+        padding: .85rem .75rem; vertical-align: middle; color: #344054;
+        font-size: .86rem; border-color: #edf1f5;
+    }
+    .client-table tbody tr:hover { background: #f7faff; }
+    .client-code {
+        display: inline-block; padding: .28rem .6rem; border-radius: 8px;
+        background: #eef4ff; color: #2f5fb3; font-weight: 700; font-size: .78rem;
+        letter-spacing: .02em; white-space: nowrap;
+    }
+    .client-code.empty { background: #f4f5f7; color: #98a2b3; font-weight: 600; }
+    .client-name { font-weight: 600; color: #1f2d3d; }
+    .client-sub { font-size: .75rem; color: #7b8794; display: block; margin-top: 2px; }
+    .doc-badge {
+        display: inline-block; padding: .2rem .5rem; border-radius: 6px;
+        background: #f0f3f8; color: #5f6b7c; font-size: .72rem; font-weight: 700;
+        margin-right: 4px;
+    }
+    .btn-action-edit {
+        border-radius: 8px; padding: .4rem .8rem; font-size: .78rem; font-weight: 600;
+        color: #0d6efd; background: #edf4ff; border: 1px solid #d7e6ff;
+        transition: all .18s ease; white-space: nowrap;
+    }
+    .btn-action-edit:hover { background: #0d6efd; color: #fff; border-color: #0d6efd; }
+    .empty-state {
+        padding: 3rem 1rem; text-align: center; color: #667085;
+    }
+    .empty-state-icon {
+        width: 72px; height: 72px; border-radius: 20px; background: #f2f6fb;
+        color: #7c8ba1; display: inline-flex; align-items: center; justify-content: center;
+        font-size: 1.8rem; margin-bottom: 1rem;
+    }
+
+    /* DataTables tweaks */
+    .dataTables_wrapper .dataTables_filter { display: none; }
+    .dataTables_wrapper .dataTables_length { display: none; }
+    .dt-footer {
+        padding: .9rem 1rem .25rem 1rem;
+        border-top: 1px solid #edf1f5;
+        margin-top: .15rem;
+    }
+    .dataTables_wrapper .dataTables_info {
+        color: #6b7280; font-size: .8rem; padding-top: .35rem; font-weight: 500;
+    }
+    .dataTables_wrapper .dataTables_paginate {
+        padding-top: 0; display: flex; justify-content: flex-end; align-items: center; gap: 4px; flex-wrap: wrap;
+    }
+    .dataTables_wrapper .dataTables_paginate .paginate_button {
+        border-radius: 10px !important;
+        border: 1px solid #e3e8ef !important;
+        background: #fff !important;
+        color: #475467 !important;
+        padding: .42rem .78rem !important;
+        margin: 0 !important;
+        min-width: 36px;
+        line-height: 1.2;
+        font-size: .8rem;
+        font-weight: 600;
+        box-shadow: none !important;
+        transition: all .15s ease;
+    }
+    .dataTables_wrapper .dataTables_paginate .paginate_button:hover {
+        background: #f5f8ff !important;
+        color: #0d6efd !important;
+        border-color: #cfe0ff !important;
+    }
+    .dataTables_wrapper .dataTables_paginate .paginate_button.current,
+    .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
+        background: linear-gradient(135deg, #0d6efd 0%, #3d7bfd 100%) !important;
+        color: #fff !important;
+        border-color: #0d6efd !important;
+        box-shadow: 0 4px 10px rgba(13,110,253,.22) !important;
+    }
+    .dataTables_wrapper .dataTables_paginate .paginate_button.disabled,
+    .dataTables_wrapper .dataTables_paginate .paginate_button.disabled:hover {
+        color: #b7c1ce !important;
+        background: #f8fafc !important;
+        border-color: #edf1f5 !important;
+        cursor: default;
+    }
+    .dataTables_wrapper .dataTables_paginate .ellipsis {
+        padding: 0 .35rem; color: #98a2b3;
+    }
+
+    /* Modal */
+    .modal-modern { border-radius: 16px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.2); }
+    .modal-header-modern {
+        background: linear-gradient(135deg, #0d6efd 0%, #3a7bd5 100%);
+        color: #fff; border-bottom: 0; padding: 1.1rem 1.4rem;
+    }
+    .modal-header-modern .close { opacity: .85; text-shadow: none; font-size: 1.6rem; }
+    .modal-icon {
+        width: 44px; height: 44px; border-radius: 12px;
+        background: rgba(255,255,255,.18); display: flex; align-items: center; justify-content: center;
+        font-size: 1.1rem;
+    }
+    .modal-body-modern { background: #f7f9fc; padding: 1.25rem 1.4rem; }
+    .modal-footer-modern { background: #fff; border-top: 1px solid #e9eef5; padding: .9rem 1.4rem; }
+    .btn-modal-cancel { border-radius: 10px; border: 1px solid #dbe2ea; color: #495057; font-weight: 600; padding: .6rem 1rem; }
+    .btn-modal-save {
+        border-radius: 10px; font-weight: 600; padding: .6rem 1.2rem; min-width: 170px;
+        background: linear-gradient(135deg, #0d6efd 0%, #3d7bfd 100%); border: none;
+        box-shadow: 0 6px 16px rgba(13,110,253,.22);
+    }
+
+    /* Form modern */
+    .form-section {
+        background: #fff; border: 1px solid #e8edf3; border-radius: 12px;
+        padding: 1rem 1rem .25rem 1rem; margin-bottom: 1rem;
+    }
+    .form-section-title {
+        font-size: .8rem; font-weight: 700; color: #334155; text-transform: uppercase;
+        letter-spacing: .04em; margin-bottom: .9rem; display: flex; align-items: center;
+    }
+    .form-section-icon {
+        width: 28px; height: 28px; border-radius: 8px; background: #edf4ff; color: #0d6efd;
+        display: inline-flex; align-items: center; justify-content: center; margin-right: .6rem; font-size: .75rem;
+    }
+    .form-label-sm {
+        font-size: .78rem; font-weight: 600; color: #475569; margin-bottom: .35rem;
+    }
+    .req { color: #dc3545; }
+    .input-icon-wrap { position: relative; }
+    .input-icon {
+        position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+        color: #8a96a8; font-size: .82rem; z-index: 3; pointer-events: none;
+    }
+    .form-control-modern {
+        border-radius: 10px; border: 1px solid #dbe3ee; min-height: 44px;
+        padding-left: 38px; font-size: .88rem; color: #1f2d3d; background: #fbfcfe;
+        transition: all .2s ease;
+    }
+    .form-control-modern:focus {
+        background: #fff; border-color: #86b7fe;
+        box-shadow: 0 0 0 .2rem rgba(13,110,253,.10);
+    }
+    select.form-control-modern { padding-left: 38px; }
+    .form-control-modern.is-invalid { border-color: #dc3545; background-color: #fff8f8; }
+
+    @media (max-width: 767.98px) {
+        .modal-body-modern { padding: 1rem; }
+        .modal-header-modern { padding: 1rem; }
+        .hero-icon { width: 46px; height: 46px; font-size: 1.15rem; }
+        .btn-new-client { width: 100%; }
+        .client-count-pill { display: none !important; }
+        .search-wrap { max-width: 100%; }
+        .dataTables_wrapper .dataTables_info { text-align: center !important; padding-top: .2rem; }
+        .dataTables_wrapper .dataTables_paginate { justify-content: center !important; }
+        .dt-footer { padding: .85rem .5rem .25rem .5rem; }
+    }
+</style>
+
+<script type="text/javascript">
+    let clientTable = null;
+
+    $(document).ready(function () {
+        initializeClientTable();
 
         $('#id_district').select2({
             theme: 'bootstrap4',
+            width: '100%',
+            placeholder: 'Seleccionar distrito',
+            dropdownParent: $('#modal_client')
         });
+    });
 
-        $(".btn-option").hover(function () {
-            $(this).css("background-color", "#007bff");
-        }, function () {
-            $(this).css("background-color", "#6c757d");
-        });
-
-        $("#new-client-form").submit(function (event) {
-
-            let _document_number = $('#document_number').val();
-            let _names = $('#names').val();
-            let _address = $('#address').val();
-
-            if (sessionStorage.getItem('document') === '01') {
-
-                if (_document_number.length !== 8) {
-                    toastr.warning('¡Favor de completar los caracteres requeridos: 8 caracteres para DNI', 'Error de Datos');
-                    return false;
-                }
-                if (_names.length === 0) {
-                    toastr.warning('¡Favor de completar los Nombres', 'Error de Datos!');
-                    return false;
-                }
-            } else {
-                if (sessionStorage.getItem('document') === '06') {
-                    if (_document_number.length !== 11) {
-                        toastr.warning('¡Favor de completar los caracteres requeridos: 11 caracteres para RUC!', 'Error de Datos');
-                        return false;
-                    }
-                    if (_names.length === 0) {
-                        toastr.warning('¡Favor de completar la Razon Social', 'Error de Datos!');
-                        return false;
-                    }
-                    if (_address.length === 0) {
-                        toastr.warning('¡Favor de completar la direccion', 'Error de Datos!');
-                        return false;
-                    }
-                }
-                if (sessionStorage.getItem('document') === '00') {
-                    if (_document_number.length === 0) {
-                        toastr.warning('¡Favor de seleccionar un tipo!', 'Error de Datos');
-                        return false;
-                    }
-                    if (_names.length === 0) {
-                        toastr.warning('¡Favor de completar la Nombre o Razon Social', 'Error de Datos!');
-                        return false;
-                    }
-                    if (_address.length === 0) {
-                        toastr.warning('¡Favor de completar la direccion', 'Error de Datos!');
-                        return false;
-                    }
-                }
-            }
-
-            event.preventDefault();
-
-            let data = new FormData($('#new-client-form').get(0));
-
-
-            $("#btn-save").attr("disabled");
-
-
-            $.ajax({
-
-                url: $(this).attr('action'),
-                type: $(this).attr('method'),
-                data: data,
-                cache: false,
-                processData: false,
-                contentType: false,
-                success: function (response, textStatus, xhr) {
-
-                    if (response.success) {
-                        toastr.success(response.message, '¡Bien hecho!');
-                        setTimeout(() => {
-                            location.reload();
-                        }, 1000);
-                    }
-
-                },
-                error: function (jqXhr, textStatus, xhr) {
-                    console.log(jqXhr);
-                    toastr.error('Error', '¡Ocurrio un error!');
-                }
-
-            });//end ajax
-
-            $("#btn-save").removeAttr("disabled");
-            $('#modal_client').modal('hide');
-
-        }); //end submit
-
-        $("#btn-save-associate").click(function (event) {
-
-            let _names = $('#cl_names').val();
-            let _client_id = $('#cl_client_id').val();
-            let _associates = $('#id_associate').val();
-            event.preventDefault();
-            console.log(_client_id);
-            console.log(_associates);
-            $("#btn-save-associate").attr("disabled");
-
-            $.ajax({
-
-                url: '/sales/new_client_associate/',
-                type: 'GET',
-                async: true,
-                dataType: 'json', // for response
-                data: {'client_id': _client_id, 'names': _names, 'associates': JSON.stringify(_associates), },
-                contentType: 'application/json;charset=UTF-8',
-                headers: {"X-CSRFToken": '{{ csrf_token }}'},
-                success: function (response, textStatus, xhr) {
-
-                    if (response.success) {
-                        toastr.success(response.message, '¡Bien hecho!');
-                        setTimeout(() => {
-                            location.reload();
-                        }, 1000);
-                    }
-
-                },
-                error: function (jqXhr, textStatus, xhr) {
-                    console.log(jqXhr);
-                    toastr.error(jqXhr.responseJSON.error, '¡Ocurrio un error!');
-                }
-            });//end ajax
-            $("#btn-save-associate").removeAttr("disabled");
-            $('#modal_client_associate').modal('hide');
-        }); //end submit
-
-        $(document).on('change', '#document_type', function () {
-            let _val = $(this).val();
-            if (_val === '01'){
-                $("#document_number").attr('maxlength', 8);
-                $("#document_number").attr('size', 8);
-                sessionStorage.setItem('document', '01')
-            }
-            else{
-                if (_val === '06'){
-                    $("#document_number").attr('maxlength', 11);
-                    $("#document_number").attr('size', 11);
-                    sessionStorage.setItem('document', '06')
-                }
-                else{
-                    $("#document_number").attr('maxlength', 15);
-                    $("#document_number").attr('size', 15);
-                    sessionStorage.setItem('document', '00')
-                }
-            }
-        });
-
-        $(document).on('click', '.client-edit', function () {
-
-            $('#names').empty();
-            $('#phone').empty();
-            $('#email').empty();
-            $('#address').empty();
-            $('#reference').empty();
-            $('#document_number').empty();
-            $("#document_type").removeAttr("disabled");
-
-            let search = $(this).attr('pk');
-            $.ajax({
-                url: '/sales/get_client/',
-                dataType: 'json',
-                type: 'GET',
-                data: {'pk': search},
-                success: function (response) {
-                    if (response.success) {
-
-                        $('#operation').val('U');
-
-                        let _client = JSON.parse(response['client_serialized']);
-                        let _client_address = JSON.parse(response['client_serialized_data_address']);
-                        let _client_type = JSON.parse(response['client_serialized_data_type']);
-                        console.log(_client)
-
-                        if (response['client_serialized'] !== '[]') {
-                            $('#names').val(_client[0]['fields']['names']);
-                            $('#phone').val(_client[0]['fields']['phone']);
-                            $('#email').val(_client[0]['fields']['email']);
-                            $('#client_id').val(_client[0]['pk']);
-                        }
-
-                        if (response['client_serialized_data_address'] !== '[]') {
-                            $('#address').val(_client_address[0]['fields']['address']);
-                            $('#reference').val(_client_address[0]['fields']['reference']);
-                            $('#id_district option[value]').removeAttr('selected');
-                            $('#id_district option[value="' + _client_address[0]['fields']['district'] + '"]').attr('selected', 'selected').trigger('change');
-                        }
-                        if (response['client_serialized_data_type'] !== '[]') {
-                            let _document = _client_type[0]['fields']['document_type']
-                            $('#document_number').val(_client_type[0]['fields']['document_number']);
-                            $('#document_type option[value="' + _document + '"]').attr('selected', 'selected');
-                            sessionStorage.setItem('document', _document);
-                            if (_document === '01'){
-                                $("#document_number").attr('maxlength', 8);
-                                $("#document_number").attr('size', 8);
-                            }
-                            else{
-                                if (_document === '06'){
-                                    $("#document_number").attr('maxlength', 11);
-                                    $("#document_number").attr('size', 11);
-                                }
-                            }
-
-                        }
-
-                        $('#modal_client').modal('show');
-                    }
-                },
-                fail: function (response) {
-                    console.log(response);
-                }
-            });
-        });
-
-        $(document).on('click', '.client-new-associate', function () {
-
-            $('#cl_names').empty();
-
-            let search = $(this).attr('pk');
-
-            $.ajax({
-                url: '/sales/get_client/',
-                dataType: 'json',
-                type: 'GET',
-                data: {'pk': search},
-                success: function (response) {
-                    if (response.success) {
-
-                        let _client = JSON.parse(response['client_serialized']);
-
-                        if (response['client_serialized'] !== '[]') {
-                            $('#cl_names').val(_client[0]['fields']['names']);
-                            $('#cl_client_id').val(_client[0]['pk']);
-                        }
-
-                        $('#modal_client_associate').modal('show');
-                    }
-                },
-                fail: function (response) {
-                    console.log(response);
-                }
-            });
-        });
-
-
-
-        function OpenNaturalModal(document) {
-            $('#modal_client').modal('show');
-            $("#document_type").val(document);
-            $("#document_number").attr('maxlength', 8);
-            $("#document_number").attr('size', 8);
-            $("#document_type").attr("readonly", "readonly");
-            sessionStorage.setItem('document', document)
+    function initializeClientTable() {
+        const $table = $('#client-data-grid');
+        if (!$table.length) {
+            return;
         }
 
-        function OpenJuridicoModal(document) {
-            $('#modal_client').modal('show');
-            $("#document_type").val(document);
-            $("#document_number").attr('maxlength', 11);
-            $("#document_number").attr('size', 11);
-            $("#document_type").attr("readonly", "readonly");
-            sessionStorage.setItem('document', document)
+        if ($.fn.DataTable.isDataTable('#client-data-grid')) {
+            $('#client-data-grid').DataTable().destroy();
         }
 
-        function OpenOtherModal() {
-            $('#modal_client').modal('show');
-            sessionStorage.setItem('document', '00')
+        clientTable = $table.DataTable({
+            paging: true,
+            pageLength: 10,
+            lengthChange: false,
+            searching: true,
+            ordering: true,
+            order: [[0, 'desc']],
+            autoWidth: false,
+            responsive: false,
+            deferRender: true,
+            language: {
+                "processing": "Procesando...",
+                "zeroRecords": "No se encontraron clientes que coincidan con la búsqueda",
+                "emptyTable": "No hay clientes registrados",
+                "info": "Mostrando _START_ a _END_ de _TOTAL_ clientes",
+                "infoEmpty": "Sin resultados",
+                "infoFiltered": "(filtrado de _MAX_ registros)",
+                "paginate": {
+                    "first": "<i class='fas fa-angle-double-left'></i>",
+                    "last": "<i class='fas fa-angle-double-right'></i>",
+                    "next": "<i class='fas fa-chevron-right'></i>",
+                    "previous": "<i class='fas fa-chevron-left'></i>"
+                }
+            },
+            columnDefs: [
+                { targets: -1, orderable: false, searchable: false, className: 'text-center' }
+            ],
+            dom: "<'row'<'col-12'tr>>" +
+                 "<'row align-items-center dt-footer'<'col-sm-12 col-md-5 mb-2 mb-md-0'i><'col-sm-12 col-md-7'p>>",
+            initComplete: function () {
+                $('#client-total-count').text(this.api().rows().count());
+            }
+        });
+    }
+
+    // Custom search
+    $(document).on('input', '#client-search-input', function () {
+        const value = $(this).val();
+        if (clientTable) {
+            clientTable.search(value).draw();
+        }
+        $('#client-search-clear').toggle(value.length > 0);
+    });
+
+    $(document).on('click', '#client-search-clear', function () {
+        $('#client-search-input').val('').trigger('input').focus();
+    });
+
+    // Open new client modal (direct, no option modal)
+    $(document).on('click', '#btn-open-new-client', function () {
+        resetClientForm();
+        $('#operation').val('N');
+        $('#client_id').val('0');
+        $('#modalClientLabel').text('Nuevo cliente');
+        $('#modalClientSubtitle').text('Completa los datos para registrar un cliente.');
+        $('#modal-client-icon').html('<i class="fas fa-user-plus"></i>');
+        $('#btn-save .btn-save-label').html('<i class="fas fa-save mr-1"></i>Guardar cliente');
+        const $doc = $('#document_type');
+        if ($doc.find('option').length) {
+            $doc.val($doc.find('option:first').val()).trigger('change');
+        }
+        $('#modal_client').modal('show');
+    });
+
+    function resetClientForm() {
+        const form = $('#new-client-form');
+        form.trigger('reset');
+        $('#operation').val('N');
+        $('#client_id').val('0');
+        $('#code').val('');
+        $('#names').val('');
+        $('#phone').val('');
+        $('#email').val('');
+        $('#address').val('');
+        $('#reference').val('');
+        $('#document_number').val('');
+        $('#id_district').val('0').trigger('change');
+        $('.form-control-modern').removeClass('is-invalid');
+        sessionStorage.setItem('document', $('#document_type').val() || '00');
+        applyDocumentMask($('#document_type').val());
+    }
+
+    function applyDocumentMask(val) {
+        const $dn = $("#document_number");
+        $dn.removeAttr('readonly');
+        if (val === '01') {
+            $dn.attr('maxlength', 8);
+            sessionStorage.setItem('document', '01');
+        } else if (val === '06') {
+            $dn.attr('maxlength', 11);
+            sessionStorage.setItem('document', '06');
+        } else {
+            $dn.attr('maxlength', 15);
+            sessionStorage.setItem('document', val || '00');
+        }
+    }
+
+    $(document).on('change', '#document_type', function () {
+        applyDocumentMask($(this).val());
+    });
+
+    // Edit client
+    $(document).on('click', '.client-edit', function () {
+        const pk = $(this).attr('pk');
+        const $btn = $(this);
+        $btn.prop('disabled', true);
+
+        $.ajax({
+            url: '/sales/get_client/',
+            dataType: 'json',
+            type: 'GET',
+            data: {'pk': pk},
+            success: function (response) {
+                if (response.success) {
+                    resetClientForm();
+                    $('#operation').val('U');
+                    $('#modalClientLabel').text('Editar cliente');
+                    $('#modalClientSubtitle').text('Actualiza la información del cliente seleccionado.');
+                    $('#modal-client-icon').html('<i class="fas fa-user-edit"></i>');
+                    $('#btn-save .btn-save-label').html('<i class="fas fa-save mr-1"></i>Actualizar cliente');
+
+                    const _client = JSON.parse(response['client_serialized']);
+                    const _client_address = JSON.parse(response['client_serialized_data_address']);
+                    const _client_type = JSON.parse(response['client_serialized_data_type']);
+
+                    if (response['client_serialized'] !== '[]') {
+                        $('#client_id').val(_client[0]['pk']);
+                        $('#names').val(_client[0]['fields']['names'] || '');
+                        $('#phone').val(_client[0]['fields']['phone'] || '');
+                        $('#email').val(_client[0]['fields']['email'] || '');
+                        $('#code').val(_client[0]['fields']['code'] || '');
+                    }
+
+                    if (response['client_serialized_data_address'] !== '[]') {
+                        $('#address').val(_client_address[0]['fields']['address'] || '');
+                        $('#reference').val(_client_address[0]['fields']['reference'] || '');
+                        const district = _client_address[0]['fields']['district'] || '0';
+                        $('#id_district').val(String(district)).trigger('change');
+                    }
+
+                    if (response['client_serialized_data_type'] !== '[]') {
+                        const _document = String(_client_type[0]['fields']['document_type'] || '');
+                        $('#document_number').val(_client_type[0]['fields']['document_number'] || '');
+                        if (_document) {
+                            $('#document_type').val(_document);
+                            applyDocumentMask(_document);
+                        }
+                    }
+
+                    $('#modal_client').modal('show');
+                } else {
+                    toastr.error(response.message || 'No se pudo cargar el cliente.', 'Error');
+                }
+            },
+            error: function () {
+                toastr.error('No se pudo obtener la información del cliente.', 'Error');
+            },
+            complete: function () {
+                $btn.prop('disabled', false);
+            }
+        });
+    });
+
+    function setSaveLoading(loading) {
+        const $btn = $('#btn-save');
+        $btn.prop('disabled', loading);
+        $btn.find('.btn-save-label').toggleClass('d-none', loading);
+        $btn.find('.btn-save-loading').toggleClass('d-none', !loading);
+    }
+
+    function markInvalid($el) {
+        $el.addClass('is-invalid');
+        $el.focus();
+    }
+
+    // Submit create/update
+    $("#new-client-form").submit(function (event) {
+        event.preventDefault();
+        $('.form-control-modern').removeClass('is-invalid');
+
+        const _code = $('#code').val().trim();
+        const _document_number = $('#document_number').val().trim();
+        const _names = $('#names').val().trim();
+        const _address = $('#address').val().trim();
+        const docType = $('#document_type').val();
+
+        $('#code').val(_code);
+        $('#document_number').val(_document_number);
+        $('#names').val(_names);
+        $('#address').val(_address);
+
+        if (_names.length === 0) {
+            toastr.warning('Ingrese el nombre o razón social del cliente.', 'Dato requerido');
+            markInvalid($('#names'));
+            return false;
         }
 
+        if (docType === '01') {
+            if (_document_number.length > 0 && _document_number.length !== 8) {
+                toastr.warning('El DNI debe tener 8 caracteres.', 'Dato inválido');
+                markInvalid($('#document_number'));
+                return false;
+            }
+        } else if (docType === '06') {
+            if (_document_number.length > 0 && _document_number.length !== 11) {
+                toastr.warning('El RUC debe tener 11 caracteres.', 'Dato inválido');
+                markInvalid($('#document_number'));
+                return false;
+            }
+            if (_address.length === 0) {
+                toastr.warning('Para RUC, la dirección es obligatoria.', 'Dato requerido');
+                markInvalid($('#address'));
+                return false;
+            }
+        }
 
-    $('#id_associate').select2();
+        const data = new FormData($('#new-client-form').get(0));
+        setSaveLoading(true);
 
-    </script>
+        $.ajax({
+            url: $(this).attr('action'),
+            type: $(this).attr('method'),
+            data: data,
+            cache: false,
+            processData: false,
+            contentType: false,
+            success: function (response) {
+                if (response.success) {
+                    toastr.success(response.message, 'Listo');
+                    $('#modal_client').modal('hide');
+                    setTimeout(() => { location.reload(); }, 800);
+                } else {
+                    toastr.error(response.message || 'No se pudo guardar.', 'Error');
+                    setSaveLoading(false);
+                }
+            },
+            error: function (jqXhr) {
+                const msg = (jqXhr.responseJSON && (jqXhr.responseJSON.error || jqXhr.responseJSON.message))
+                    ? (jqXhr.responseJSON.error || jqXhr.responseJSON.message)
+                    : 'Ocurrió un error al guardar el cliente.';
+                toastr.error(msg, 'Error');
+                setSaveLoading(false);
+            }
+        });
+    });
+
+    $('#modal_client').on('hidden.bs.modal', function () {
+        setSaveLoading(false);
+        resetClientForm();
+    });
+</script>
 {% endblock extrajs %}

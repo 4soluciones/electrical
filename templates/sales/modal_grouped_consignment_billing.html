@@ -1,0 +1,253 @@
+<div class="modal-dialog modal-xl pt-3 roboto-condensed-regular" role="document">
+    <div class="modal-content grouped-billing-modal">
+        <form id="form-grouped-billing" method="POST"
+              action="{% url 'sales:issue_grouped_consignment_billing' %}">
+            {% csrf_token %}
+            <input type="hidden" name="order_ids" id="grouped-billing-order-ids"
+                   value="{{ order_ids|join:',' }}">
+            <input type="hidden" name="serial" id="grouped-billing-serial-value">
+            <input type="hidden" name="client_id" id="grouped-client-id" value="{{ client.id }}">
+            <input type="hidden" id="grouped-client-ruc-store" value="{{ client_ruc }}">
+            <input type="hidden" id="grouped-client-dni-store" value="{{ client_dni }}">
+
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title font-weight-bold mb-0 grouped-billing-title" id="groupedBillingModalLabel">
+                    <i class="fas fa-file-invoice-dollar mr-2"></i>Facturar consignaciones agrupadas
+                </h5>
+                <button type="button" class="close text-white" data-dismiss="modal" aria-label="Cerrar">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+
+            <div class="modal-body bg-light p-3">
+                <div class="card border-0 shadow-sm mb-3">
+                    <div class="card-body py-3">
+                        <h6 class="grouped-billing-title mb-3">
+                            <i class="fas fa-user mr-2 text-primary"></i>Datos del cliente
+                        </h6>
+                        <div class="form-row">
+                            <div class="col-md-4 mb-2">
+                                <label for="grouped-client-document-type" class="grouped-billing-label">Tipo de documento</label>
+                                <select class="form-control form-control-sm" id="grouped-client-document-type"
+                                        name="client_document_type">
+                                    <option value="06" {% if default_document_type == '06' %}selected{% endif %}>RUC</option>
+                                    <option value="01" {% if default_document_type == '01' %}selected{% endif %}>DNI</option>
+                                </select>
+                            </div>
+                            <div class="col-md-8 mb-2">
+                                <label for="grouped-client-document-number" class="grouped-billing-label">Nº de documento</label>
+                                <div class="input-group input-group-sm">
+                                    <input type="text" class="form-control form-control-sm"
+                                           id="grouped-client-document-number" name="client_document_number"
+                                           value="{{ default_document_number }}" maxlength="15" autocomplete="off">
+                                    <div class="input-group-append">
+                                        <button type="button" class="btn btn-outline-primary"
+                                                id="btn-grouped-search-client"
+                                                title="Buscar cliente por número de documento">
+                                            <i class="fas fa-search"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            {% if client.code %}
+                                <div class="col-md-3 mb-2" id="grouped-client-code-wrap">
+                                    <label for="grouped-client-code" class="grouped-billing-label">Código</label>
+                                    <input type="text" class="form-control form-control-sm"
+                                           id="grouped-client-code" name="client_code"
+                                           value="{{ client.code }}" maxlength="20" autocomplete="off">
+                                </div>
+                                <div class="col-md-9 mb-2" id="grouped-client-names-wrap">
+                                    <label for="grouped-client-names" class="grouped-billing-label">Cliente</label>
+                                    <input type="text" class="form-control form-control-sm text-uppercase"
+                                           id="grouped-client-names" name="client_names"
+                                           value="{{ client.names }}" maxlength="200" autocomplete="off" required>
+                                </div>
+                            {% else %}
+                                <div class="col-12 mb-2" id="grouped-client-names-wrap">
+                                    <label for="grouped-client-names" class="grouped-billing-label">Cliente</label>
+                                    <input type="text" class="form-control form-control-sm text-uppercase"
+                                           id="grouped-client-names" name="client_names"
+                                           value="{{ client.names }}" maxlength="200" autocomplete="off" required>
+                                </div>
+                            {% endif %}
+                            <div class="col-12">
+                                <label for="grouped-client-address" class="grouped-billing-label">Dirección</label>
+                                <input type="text" class="form-control form-control-sm"
+                                       id="grouped-client-address" name="client_address"
+                                       value="{{ client_address_text }}" maxlength="200" autocomplete="off" required>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card border-0 shadow-sm mb-3">
+                    <div class="card-body py-3">
+                        <h6 class="grouped-billing-title mb-3">
+                            <i class="fas fa-file-invoice mr-2 text-primary"></i>Datos del comprobante
+                        </h6>
+                        <div class="form-row align-items-end">
+                            <div class="col-md-4 mb-2">
+                                <label class="grouped-billing-label">Tipo de comprobante</label>
+                                <div class="btn-group btn-group-toggle d-flex" data-toggle="buttons">
+                                    <label class="btn btn-outline-warning active mb-0">
+                                        <input type="radio" name="voucher_type" value="F" checked>
+                                        Factura
+                                    </label>
+                                    <label class="btn btn-outline-info mb-0">
+                                        <input type="radio" name="voucher_type" value="B">
+                                        Boleta
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="col-md-3 mb-2">
+                                <label for="grouped-billing-series" class="grouped-billing-label">Serie</label>
+                                <select class="form-control form-control-sm" id="grouped-billing-series"></select>
+                            </div>
+                            <div class="col-md-2 mb-2">
+                                <label for="grouped-billing-correlative" class="grouped-billing-label">Correlativo</label>
+                                <input type="text" class="form-control form-control-sm text-right"
+                                       id="grouped-billing-correlative"
+                                       value="{{ correlative_f }}" readonly>
+                            </div>
+                            <div class="col-md-3 mb-2">
+                                <label for="grouped-billing-issue-date" class="grouped-billing-label">Fecha de emisión</label>
+                                <input type="date" class="form-control form-control-sm"
+                                       id="grouped-billing-issue-date" name="issue_date"
+                                       value="{{ today }}">
+                            </div>
+                        </div>
+                        <div class="alert alert-info py-2 px-3 mt-2 mb-0 small" id="grouped-billing-hint">
+                            <i class="fas fa-info-circle mr-1"></i>
+                            El correlativo se obtiene de la serie activa del comprobante seleccionado.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-white border-0 pb-0 pt-3 px-3">
+                        <h6 class="mb-0 grouped-billing-title">
+                            <i class="fas fa-boxes mr-2 text-primary"></i>Productos de las consignaciones
+                        </h6>
+                        <small class="text-muted">{{ orders|length }} consignación(es) seleccionada(s)</small>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered mb-0 grouped-billing-table">
+                                <thead>
+                                <tr class="text-uppercase">
+                                    <th class="text-center grouped-billing-title">Consignación</th>
+                                    <th class="grouped-billing-title">Producto</th>
+                                    <th class="text-center grouped-billing-title">Unidad</th>
+                                    <th class="text-center grouped-billing-title">Cantidad</th>
+                                    <th class="text-right grouped-billing-title">Precio</th>
+                                    <th class="text-right grouped-billing-title">Subtotal</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                {% for item in items %}
+                                    <tr>
+                                        <td class="text-center">#{{ item.consignment }}</td>
+                                        <td>{{ item.product }}</td>
+                                        <td class="text-center">{{ item.unit }}</td>
+                                        <td class="text-center">{{ item.quantity|floatformat }}</td>
+                                        <td class="text-right">{{ item.price|floatformat:2 }}</td>
+                                        <td class="text-right">{{ item.subtotal|floatformat:2 }}</td>
+                                    </tr>
+                                {% endfor %}
+                                </tbody>
+                                <tfoot>
+                                <tr class="font-weight-bold">
+                                    <td colspan="5" class="text-right grouped-billing-title">TOTAL</td>
+                                    <td class="text-right">{{ total|floatformat:2 }}</td>
+                                </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer bg-white">
+                <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary" id="grouped-billing-submit">
+                    <i class="fas fa-paper-plane mr-1"></i>Emitir comprobante electrónico
+                </button>
+            </div>
+
+            <script type="application/json" id="grouped-billing-serials-data">{{ serials_json|safe }}</script>
+            <script type="application/json" id="grouped-billing-defaults-data">
+                {
+                    "F": {"serial": "{{ default_serial_f }}", "correlative": "{{ correlative_f }}"},
+                    "B": {"serial": "{{ default_serial_b }}", "correlative": "{{ correlative_b }}"}
+                }
+            </script>
+        </form>
+    </div>
+</div>
+
+<style>
+    .grouped-billing-modal { border-radius: 14px; overflow: hidden; }
+    .grouped-billing-modal .modal-header { border-radius: 14px 14px 0 0; }
+    .grouped-billing-modal .card { border-radius: 10px; }
+    .grouped-billing-modal,
+    .grouped-billing-modal .grouped-billing-title,
+    .grouped-billing-modal .grouped-billing-label,
+    .grouped-billing-modal .modal-title,
+    .grouped-billing-modal h5,
+    .grouped-billing-modal h6,
+    .grouped-billing-modal label,
+    .grouped-billing-modal small,
+    .grouped-billing-modal strong,
+    .grouped-billing-modal th,
+    .grouped-billing-modal td,
+    .grouped-billing-modal .btn,
+    .grouped-billing-modal input,
+    .grouped-billing-modal select,
+    .grouped-billing-modal .badge {
+        font-family: 'roboto_condensed_regular', sans-serif !important;
+    }
+    .grouped-billing-modal .fas,
+    .grouped-billing-modal .fa,
+    .grouped-billing-modal .far {
+        font-family: 'Font Awesome 5 Free' !important;
+    }
+    .grouped-billing-modal .grouped-billing-title,
+    .grouped-billing-modal .modal-title,
+    .grouped-billing-modal h5,
+    .grouped-billing-modal h6 {
+        font-size: 1rem;
+        font-weight: 700;
+        color: #3f4a5a;
+        letter-spacing: 0;
+    }
+    .grouped-billing-modal .modal-title { color: #ffffff !important; font-size: 1.1rem; }
+    .grouped-billing-label {
+        display: block;
+        font-weight: 700;
+        font-size: .82rem;
+        color: #5b6775;
+        margin-bottom: .25rem;
+    }
+    .grouped-billing-modal .input-group-sm > .form-control,
+    .grouped-billing-modal .input-group-sm > .input-group-append > .btn {
+        height: calc(1.5em + .5rem + 2px);
+    }
+    .grouped-billing-modal #btn-grouped-search-client { min-width: 38px; }
+    .grouped-billing-modal .card-header {
+        background: #ffffff !important;
+        background-image: none !important;
+        color: #3f4a5a !important;
+    }
+    .grouped-billing-table thead th {
+        background: #eef3f9 !important;
+        background-image: none !important;
+        color: #263445 !important;
+        font-size: .82rem;
+        white-space: nowrap;
+    }
+    .grouped-billing-table tfoot td {
+        background: #f4f7fb !important;
+        color: #2b3648 !important;
+    }
+    .btn-group-toggle label { font-weight: 600; }
+</style>

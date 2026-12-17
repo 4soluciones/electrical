@@ -33,16 +33,28 @@ def get_sale_emission_parts(order_obj):
     return formatdate, hour_date
 
 
-def send_bill_4_fact(order_id, serial_suffix=None):  # FACTURA 4 FACT
+def _fact_client_text(value):
+    return str(value or '').replace('"', "'").replace('\n', ' ').strip()
+
+
+def send_bill_4_fact(order_id, serial_suffix=None, client_override=None):  # FACTURA 4 FACT
     order_obj = Order.objects.get(id=int(order_id))
     serial = serial_suffix or order_obj.subsidiary_store.subsidiary.serial
     correlative = get_new_correlative(serial, '1')
     details = OrderDetail.objects.filter(order=order_obj)
     client_obj = order_obj.client
-    client_name = str(client_obj.names).replace('"', "'")
-    client_first_address = client_obj.clientaddress_set.first()
-    client_address = str(client_first_address).replace('"', "'")
+    client_override = client_override or {}
+    client_name = _fact_client_text(client_override.get('names') or client_obj.names)
+    if client_override.get('address'):
+        client_address = _fact_client_text(client_override.get('address'))
+    else:
+        client_first_address = client_obj.clientaddress_set.first()
+        client_address = _fact_client_text(client_first_address)
     client_document = client_obj.clienttype_set.filter(document_type_id='06').first()
+    document_number = _fact_client_text(
+        client_override.get('document_number')
+        or (client_document.document_number if client_document else '')
+    )
     formatdate, hour_date = get_sale_emission_parts(order_obj)
 
     items = []
@@ -128,7 +140,7 @@ def send_bill_4_fact(order_id, serial_suffix=None):  # FACTURA 4 FACT
         registerSale(            
             cliente: {{
                 razonSocialNombres: "{client_name}",
-                numeroDocumento: "{client_document.document_number}",
+                numeroDocumento: "{document_number}",
                 codigoTipoEntidad: 6,
                 clienteDireccion: "{client_address}"
             }},
@@ -199,17 +211,24 @@ def send_bill_4_fact(order_id, serial_suffix=None):  # FACTURA 4 FACT
         return {"error": "La respuesta no es un JSON válido"}
 
 
-def send_receipt_4_fact(order_id, serial_suffix=None):  # BOLETA 4 FACT
+def send_receipt_4_fact(order_id, serial_suffix=None, client_override=None):  # BOLETA 4 FACT
     order_obj = Order.objects.get(id=int(order_id))
     serial = serial_suffix or order_obj.subsidiary_store.subsidiary.serial
     correlative = get_new_correlative(serial, '2')
     details = OrderDetail.objects.filter(order=order_obj)
     client_obj = order_obj.client
-    client_name = str(client_obj.names).replace('"', "'")
+    client_override = client_override or {}
+    client_name = _fact_client_text(client_override.get('names') or client_obj.names)
     client_address = ""
-    if client_obj.clientaddress_set.first():
-        client_address = str(client_obj.clientaddress_set.first().address).replace('"', "'")
+    if client_override.get('address'):
+        client_address = _fact_client_text(client_override.get('address'))
+    elif client_obj.clientaddress_set.first():
+        client_address = _fact_client_text(client_obj.clientaddress_set.first().address)
     client_document = client_obj.clienttype_set.filter(document_type_id='01').first()
+    document_number = _fact_client_text(
+        client_override.get('document_number')
+        or (client_document.document_number if client_document else '')
+    )
     formatdate, hour_date = get_sale_emission_parts(order_obj)
 
     items = []
@@ -265,7 +284,7 @@ def send_receipt_4_fact(order_id, serial_suffix=None):  # BOLETA 4 FACT
             registerSale(            
                 cliente: {{
                     razonSocialNombres: "{client_name}",
-                    numeroDocumento: "{client_document}",
+                    numeroDocumento: "{document_number}",
                     codigoTipoEntidad: 1,
                     clienteDireccion: "{client_address}"
                 }},

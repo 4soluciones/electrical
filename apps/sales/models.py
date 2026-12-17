@@ -342,6 +342,7 @@ class RequirementDetail(models.Model):
 
 class Client(models.Model):
     id = models.AutoField(primary_key=True)
+    code = models.CharField('Codigo', max_length=20, null=True, blank=True)
     names = models.CharField(max_length=200, null=True, blank=True, unique=True)
     phone = models.CharField('Telefono', max_length=20, null=True, blank=True)
     email = models.EmailField('Correo electronico', max_length=50, null=True, blank=True)
