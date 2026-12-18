@@ -400,7 +400,7 @@ class Order(models.Model):
     VOUCHER_CHOICES = (('T', 'CONSIGNACION'), ('B', 'BOLETA'), ('F', 'FACTURA'), ('CO', 'COTIZACION'))
     STATUS_CHOICES = (('P', 'PENDIENTE'), ('C', 'COMPLETADO'), ('A', 'ANULADO'),)
     QUOTATION_CHOICES = (('P', 'PROYECTO'), ('O', 'OBRA'), ('0', 'OTRO'),)
-    TYPE_CHOICES_PAYMENT = (('E', 'Efectivo'), ('D', 'Deposito'), ('C', 'Credito'))
+    TYPE_CHOICES_PAYMENT = (('E', 'Efectivo'), ('D', 'Deposito'), ('C', 'Credito'), ('G', 'Consignacion'))
     HAS_ORDER_QUOTATION = (('S', 'SIN VENTA'), ('C', 'CON VENTA'), ('0', 'SOLO VENTA'))
     type = models.CharField('Tipo', max_length=1, choices=TYPE_CHOICES, default='V', )
     supplier = models.ForeignKey('Supplier', verbose_name='Proveedor',
@@ -610,7 +610,7 @@ class OrderDetail(models.Model):
 
 class TransactionPayment(models.Model):
     TYPE_CHOICES = (
-        ('E', 'Efectivo'), ('D', 'Deposito'), ('C', 'Credito'), ('Y', 'Yape'), ('L', 'Letra'), ('EC', 'En Cartera'))
+        ('E', 'Efectivo'), ('D', 'Deposito'), ('C', 'Credito'), ('G', 'Consignacion'), ('Y', 'Yape'), ('L', 'Letra'), ('EC', 'En Cartera'))
     id = models.AutoField(primary_key=True)
     payment = models.DecimalField('Pago', max_digits=10, decimal_places=2, default=0)
     type = models.CharField('Tipo de pago', max_length=2, choices=TYPE_CHOICES, default='E', )

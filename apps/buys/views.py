@@ -64,7 +64,8 @@ def get_buy_list(request):
         'supplier_obj': supplier_obj,
         'unitmeasurement_obj': unitmeasurement_obj,
         'product_obj': product_obj,
-        'choices_payments': TransactionPayment._meta.get_field('type').choices,
+        'choices_payments': [(k, v) for k, v in TransactionPayment._meta.get_field('type').choices
+                             if k != 'G'],
         'choices_payments_purchase': Purchase._meta.get_field('type_pay').choices,
         'formatdate': formatdate,
     })

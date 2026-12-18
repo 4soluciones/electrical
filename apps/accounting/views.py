@@ -203,7 +203,8 @@ def get_purchases_pay(request):
         formatdate = mydate.strftime("%Y-%m-%d")
         tpl = loader.get_template('accounting/new_pay_purchase.html')
         context = ({
-            'choices_payments': TransactionPayment._meta.get_field('type').choices,
+            'choices_payments': [(k, v) for k, v in TransactionPayment._meta.get_field('type').choices
+                                 if k != 'G'],
             'detail_purchase': detail_purchase_obj,
             'purchase': purchase_obj,
             'choices_account': cash_set,

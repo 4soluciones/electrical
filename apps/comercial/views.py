@@ -1160,7 +1160,8 @@ def get_distribution_mobil_sales(request):
         c = ({
             'client_set': clients,
             'product_set': product_set,
-            'choices_payments': TransactionPayment._meta.get_field('type').choices
+            'choices_payments': [(k, v) for k, v in TransactionPayment._meta.get_field('type').choices
+                                 if k != 'G']
 
         })
         return JsonResponse({

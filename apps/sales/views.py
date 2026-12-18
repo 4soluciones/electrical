@@ -3658,7 +3658,7 @@ def get_order_detail_for_pay(request):
         formatdate = mydate.strftime("%Y-%m-%d")
         tpl = loader.get_template('sales/new_payment_from_lending.html')
 
-        selected_choices = 'C', 'L', 'EC'
+        selected_choices = 'C', 'G', 'L', 'EC'
 
         context = ({
             # 'choices_payments': TransactionPayment._meta.get_field('type').choices,
@@ -4594,7 +4594,8 @@ def get_massiel_payment_form(request):
         if massive_type == 'MP':
             tpl = loader.get_template('sales/new_massiel_payment_form.html')
             context = ({
-                'choices_payments': TransactionPayment._meta.get_field('type').choices,
+                'choices_payments': [(k, v) for k, v in TransactionPayment._meta.get_field('type').choices
+                                     if k != 'G'],
                 'massive_payment': massive_payment,
                 'order_indexes': order_indexes,
                 'client_orders': client_orders,
@@ -6929,7 +6930,8 @@ def quotation_list(request):
         'subsidiary': subsidiary_obj,
         'document_types': document_types,
         'date': formatdate,
-        'choices_payments': TransactionPayment._meta.get_field('type').choices,
+        'choices_payments': [(k, v) for k, v in TransactionPayment._meta.get_field('type').choices
+                             if k != 'G'],
         'series': series_set,
         'users': users_set
     })
@@ -7972,16 +7974,9 @@ def save_order(request):
             cash_flow_obj.save()
 
         elif _type_payment == 'C':
-            # Crédito: se permite registrar sin condición/cuotas de pago.
-            for c in (credit or []):
-                c_date = c.get('date') if isinstance(c, dict) else None
-                c_amount = c.get('amount') if isinstance(c, dict) else None
-                if c_date and c_amount not in (None, '', '0', '0.00'):
-                    PaymentFees.objects.create(
-                        date=c_date,
-                        order=order_obj,
-                        amount=decimal.Decimal(str(c_amount))
-                    )
+            for c in credit:
+                PaymentFees.objects.create(date=c['date'], order=order_obj,
+                                           amount=decimal.Decimal(c['amount']))
         msg_sunat = None
         sunat_pdf = None
         if voucher_type == 'F':

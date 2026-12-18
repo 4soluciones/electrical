@@ -385,7 +385,7 @@
             $('#client_code_address').val(client.last_address || '-');
         }
 
-        function applyCreditConsignmentDefaults() {
+        function applyConsignmentDefaults() {
             // Tipo de documento: CONSIGNACIÓN (T)
             $('#type_bill_document').val('T').trigger('change');
 
@@ -395,8 +395,8 @@
             // Imprimir series: SI
             $('#print_series').val('True');
 
-            // Pago: CREDITO
-            $('#transaction_payment_type').val('C').trigger('change');
+            // Pago: CONSIGNACION
+            $('#transaction_payment_type').val('G').trigger('change');
         }
 
         window.searchClientByCode = function () {
@@ -415,7 +415,7 @@
                 success: function (response) {
                     if (response.status && response.client) {
                         applyClientToSale(response.client);
-                        applyCreditConsignmentDefaults();
+                        applyConsignmentDefaults();
                         toastr.success('Cliente cargado correctamente.', 'Listo');
                     } else {
                         toastr.error(response.message || 'No se encontró el cliente.', 'Búsqueda');
@@ -541,6 +541,7 @@
 
         $('#transaction_payment_type').change(function () {
             let type = $('#transaction_payment_type').val();
+            $('#consignment').css('display', 'none');
             if (type === 'E') {
                 $('#cash').css('display', '');
                 $('#deposit').css('display', 'none');
@@ -554,6 +555,11 @@
                 $('#credit').css('display', '');
                 $('#cash').css('display', 'none');
                 $('#deposit').css('display', 'none');
+            } else if (type === 'G') {
+                $('#credit').css('display', 'none');
+                $('#cash').css('display', 'none');
+                $('#deposit').css('display', 'none');
+                $('#consignment').css('display', '');
             } else if (type === '0') {
                 $('#credit').css('display', 'none');
                 $('#cash').css('display', 'none');
@@ -1141,7 +1147,10 @@
                 }
             }*/
             if (_transaction_payment_type.val() === 'C') {
-                // Crédito: se permite guardar sin condición de pago ni cuotas.
+                if (hasRowDetailsCredits() === false) {
+                    toastr.warning('Registre las cuotas de pago y la condición de pago', 'Mensaje');
+                    return false
+                }
             }
             if (hasRowDetails() === false) {
                 toastr.warning('¡SELECIONE LOS PRODUCTOS!', 'Mensaje');
